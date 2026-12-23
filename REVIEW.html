@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>ACKS R2 SPACE · 试用验收</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#f2f3f6, #111315);
+        --paper: light-dark(#fff, #1c1d21);
+        --ink: light-dark(#111315, #f8f8fa);
+        --muted: light-dark(#575966, #c3c4cf);
+        --line: light-dark(#e3e4ea, #3b3d46);
+        --link: light-dark(#002fa7, #a9bdff);
+        --blue: #002fa7;
+        --orange: #ff701a;
+        --warn: light-dark(#9c3500, #ffae76);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          15px/1.55 system-ui,
+          -apple-system,
+          "PingFang SC",
+          sans-serif;
+      }
+      main {
+        width: min(1140px, 92%);
+        margin: auto;
+        padding-bottom: 44px;
+      }
+      header,
+      section > div:first-child,
+      footer,
+      .pair,
+      nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        min-height: 88px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        letter-spacing: -0.04em;
+        font-size: 18px;
+        font-weight: 760;
+      }
+      .brand svg {
+        width: 39px;
+        height: 39px;
+      }
+      button,
+      select {
+        font: inherit;
+        cursor: pointer;
+        color: inherit;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--paper);
+        padding: 9px 17px;
+        font-size: 14px;
+        min-height: 42px;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--link);
+      }
+      :focus-visible {
+        outline: 3px solid var(--link);
+        outline-offset: 3px;
+      }
+      h1,
+      h2,
+      p,
+      ol {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(32px, 4vw, 47px);
+        letter-spacing: -0.05em;
+        line-height: 1.2;
+        margin: 32px 0 10px;
+      }
+      h2 {
+        font-size: 20px;
+        letter-spacing: -0.03em;
+      }
+      p {
+        color: var(--muted);
+      }
+      .intro {
+        margin-bottom: 26px;
+        max-width: 65ch;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1.65fr 1fr;
+        align-items: start;
+        gap: 24px;
+      }
+      section,
+      aside {
+        border-radius: 24px;
+        background: var(--paper);
+        box-shadow: 0 5px 25px #16182907;
+        min-width: 0;
+      }
+      section {
+        padding: 22px 26px 10px;
+      }
+      aside {
+        overflow: hidden;
+      }
+      .counter {
+        font-size: 17px;
+        font-weight: 650;
+        color: var(--link);
+        font-variant-numeric: tabular-nums;
+      }
+      progress {
+        appearance: none;
+        border: none;
+        width: 100%;
+        height: 5px;
+        background: var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+        margin: 14px 0 3px;
+      }
+      progress::-webkit-progress-bar {
+        background: var(--line);
+      }
+      progress::-webkit-progress-value {
+        background: var(--blue);
+      }
+      progress::-moz-progress-bar {
+        background: var(--blue);
+      }
+      ol {
+        list-style: none;
+        padding: 0;
+      }
+      li {
+        display: grid;
+        grid-template-columns: 24px 1fr auto;
+        gap: 12px;
+        align-items: center;
+        padding: 16px 0;
+      }
+      li + li {
+        border-top: 1px solid var(--line);
+      }
+      li span {
+        color: var(--muted);
+        font:
+          13px ui-monospace,
+          monospace;
+      }
+      li strong {
+        font-size: 16px;
+        display: block;
+        letter-spacing: -0.02em;
+      }
+      small {
+        display: block;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+        margin-top: 3px;
+      }
+      select {
+        font-size: 13px;
+        padding: 8px 12px;
+        max-width: 145px;
+      }
+      select[data-state="pass"] {
+        color: var(--link);
+        background: light-dark(#edf2ff, #28334d);
+        border-color: transparent;
+      }
+      select[data-state="blocked"] {
+        color: var(--warn);
+        border-color: var(--orange);
+      }
+      .ticket {
+        background: #002fa7;
+        color: white;
+        padding: 24px;
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+      }
+      .ticket p {
+        color: #ecf0ff;
+        font-size: 14px;
+        margin: 10px 0 18px;
+        max-width: 31ch;
+      }
+      .ticket svg {
+        position: absolute;
+        width: 175px;
+        right: -40px;
+        top: -52px;
+        z-index: -1;
+      }
+      pre {
+        font:
+          13px/1.8 ui-monospace,
+          "SFMono-Regular",
+          monospace;
+        padding: 14px 16px;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+        background: #0a1c50;
+        border-radius: 12px;
+        user-select: all;
+        color: #fff;
+      }
+      .ticket button {
+        background: white;
+        border: none;
+        color: var(--blue);
+        font-weight: 650;
+      }
+      .ticket button:focus-visible {
+        outline-color: var(--orange);
+      }
+      .ticket small {
+        color: white;
+      }
+      .ticket .result {
+        font-size: 14px;
+        display: block;
+        margin-top: 13px;
+        overflow-wrap: anywhere;
+      }
+      .save {
+        padding: 24px;
+      }
+      .save p {
+        font-size: 14px;
+        margin: 9px 0 18px;
+      }
+      .save button {
+        width: 100%;
+        background: var(--orange);
+        color: #111315;
+        font-weight: 700;
+        border: none;
+        min-height: 48px;
+      }
+      .save button:hover {
+        background: #ff893d;
+      }
+      footer {
+        margin-top: 24px;
+        gap: 18px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      footer button {
+        background: none;
+        flex: none;
+      }
+      footer p {
+        max-width: 67ch;
+      }
+      @media (max-width: 820px) {
+        .grid {
+          grid-template-columns: 1fr;
+          gap: 16px;
+        }
+        main {
+          width: min(94%, 670px);
+        }
+        header {
+          min-height: 70px;
+        }
+        .brand {
+          font-size: 16px;
+        }
+        .brand svg {
+          width: 34px;
+        }
+        .intro {
+          margin-bottom: 18px;
+        }
+        h1 {
+          margin-top: 24px;
+        }
+        section {
+          padding: 18px 16px 4px;
+        }
+        li {
+          gap: 8px;
+          grid-template-columns: 19px 1fr auto;
+        }
+        li strong {
+          font-size: 15px;
+        }
+        select {
+          padding: 6px;
+          max-width: 108px;
+        }
+        .ticket,
+        .save {
+          padding: 20px;
+        }
+        footer {
+          align-items: start;
+        }
+        small {
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 430px) {
+        li {
+          align-items: start;
+        }
+        li span {
+          margin-top: 5px;
+        }
+        select {
+          max-width: 100px;
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect width="64" height="64" rx="16" fill="#111315" />
+            <rect x="10" y="14" width="44" height="36" rx="10" fill="#fff" />
+            <path
+              d="M18 40c6-10 10-14 14-14s8 4 14 14"
+              stroke="#002fa7"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+            <circle cx="40" cy="24" r="4" fill="#ff701a" />
+          </svg>
+          ACKS R2 SPACE
+        </div>
+        <button id="language">English</button>
+      </header>
+      <h1 id="heading"></h1>
+      <p class="intro" id="intro"></p>
+      <div class="grid">
+        <section>
+          <div>
+            <h2 id="manual"></h2>
+            <span id="count" class="counter" aria-live="polite"></span>
+          </div>
+          <progress id="meter" max="7" value="0" aria-labelledby="manual"></progress>
+          <ol id="rows"></ol>
+        </section>
+        <aside>
+          <div class="ticket">
+            <svg viewBox="0 0 180 180" fill="none" aria-hidden="true">
+              <g stroke="#ffffff4d">
+                <circle cx="90" cy="90" r="44" />
+                <circle cx="90" cy="90" r="58" />
+                <circle cx="90" cy="90" r="72" />
+                <circle cx="90" cy="90" r="86" />
+              </g>
+              <circle cx="76" cy="146" r="7" fill="#ff701a" />
+            </svg>
+            <h2 id="auto"></h2>
+            <p id="run"></p>
+            <pre>
+npm ci
+npm run test:acceptance -- --report</pre>
+            <input type="file" id="file" accept=".json,application/json" hidden />
+            <button id="load"></button>
+            <span id="result" class="result" role="status"></span>
+          </div>
+          <div class="save">
+            <h2 id="feedback"></h2>
+            <p id="summary"></p>
+            <button id="save"></button>
+            <small id="privacy"></small>
+          </div>
+        </aside>
+      </div>
+      <footer>
+        <p id="note"></p>
+        <button id="reset"></button>
+      </footer>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const questions = [
+        [
+          "install",
+          "首次安装",
+          "Install",
+          "从空目录安装依赖并启动工作台。",
+          "Install in a clean directory and start the app.",
+        ],
+        [
+          "setup",
+          "登录与配置",
+          "Sign in and set up",
+          "自行输入管理员凭据，验证并保存配置。",
+          "Set your credentials and verify the settings.",
+        ],
+        [
+          "upload",
+          "上传与下载",
+          "Upload and download",
+          "上传一份样例，核对下载的内容。",
+          "Compare a sample with its downloaded copy.",
+        ],
+        [
+          "share",
+          "访客访问",
+          "Guest access",
+          "在无痕窗口用提取码访问，撤销后再试。",
+          "Use a passcode in a private window. Revoke the link and try again.",
+        ],
+        [
+          "trash",
+          "回收站恢复",
+          "Restore from trash",
+          "恢复文件，确认旧分享仍然失效。",
+          "Restore a file. Confirm its old link stays inactive.",
+        ],
+        [
+          "mcp",
+          "客户端授权",
+          "Authorize a client",
+          "读取 MCP 存储统计，吊销后再次请求。",
+          "Read storage stats over MCP. Revoke access and retry.",
+        ],
+        [
+          "cleanup",
+          "恢复与卸载",
+          "Recover and remove",
+          "验证备份，仅移除这次试用的实例。",
+          "Verify a backup. Remove only this test instance.",
+        ],
+      ];
+      const stages = [
+        "first-run",
+        "upload",
+        "passcode",
+        "share-revocation",
+        "trash-restore",
+        "oauth-mcp-revocation",
+        "backup",
+        "recovery",
+        "cleanup",
+      ];
+      const names = [
+        ["初始化", "Initial setup"],
+        ["文件上传", "Upload"],
+        ["提取码", "Passcode"],
+        ["撤销分享", "Revoke link"],
+        ["回收站", "Trash"],
+        ["MCP 授权与吊销", "MCP access"],
+        ["备份", "Backup"],
+        ["恢复到另一实例", "Second instance"],
+        ["清理", "Cleanup"],
+      ];
+      const options = {
+        pending: ["未试", "Not tried"],
+        pass: ["通过", "Passed"],
+        blocked: ["遇阻", "Blocked"],
+      };
+      const answers = Object.fromEntries(questions.map(([key]) => [key, "pending"]));
+      let en = false,
+        report = null,
+        invalid = false,
+        loadId = 0;
+      const t = (zh, english) => (en ? english : zh);
+      function update() {
+        const values = Object.values(answers);
+        const passed = values.filter((x) => x === "pass").length;
+        const blocked = values.filter((x) => x === "blocked").length;
+        const left = values.length - passed - blocked;
+        $("meter").value = passed;
+        $("count").textContent = passed + " / " + values.length + t(" 通过", " passed");
+        $("summary").textContent = t(
+          "通过 " + passed + " 项，遇阻 " + blocked + " 项，未试 " + left + " 项。",
+          passed + " passed, " + blocked + " blocked, " + left + " not tried.",
+        );
+        $("result").textContent = invalid
+          ? t(
+              "文件格式不匹配，请选择本次演练生成的 JSON。",
+              "Invalid report. Choose the JSON created by this drill.",
+            )
+          : !report
+            ? t("尚未导入。自动结果不改变手动记录。", "No report. Importing does not change manual results.")
+            : report.stoppedAt
+              ? t("演练停在", "Stopped at ") + t(...names[stages.indexOf(report.stoppedAt)])
+              : t("报告显示 9 项通过，发现 23 个工具。", "Report shows 9 checks passed and 23 tools found.");
+      }
+      function render() {
+        document.documentElement.lang = en ? "en" : "zh-CN";
+        document.title = "ACKS R2 SPACE · " + t("试用验收", "Trial review");
+        $("language").textContent = t("English", "简体中文");
+        $("heading").textContent = t("首次试用验收", "First-use review");
+        $("intro").textContent = t(
+          "按照 README.md 试用，只记录自己完成的步骤。可以随时导出部分结果。",
+          "Follow README.en.md. Record only what you tried. You can export partial results.",
+        );
+        $("manual").textContent = t("手动试用", "Manual checks");
+        $("auto").textContent = t("自动演练", "Automated drill");
+        $("run").textContent = t(
+          "在源码根目录运行以下命令，再导入生成的 JSON。需要 Node.js 24+ 和 Chrome。",
+          "Run these commands from the source folder and import the JSON. Requires Node.js 24+ and Chrome.",
+        );
+        $("load").textContent = t("导入演练报告", "Import drill report");
+        $("feedback").textContent = t("验收记录", "Your review");
+        $("privacy").textContent = t(
+          "只保存步骤状态，不收集身份、凭据或文件内容。",
+          "Only test statuses are saved. No identity, credentials or file contents.",
+        );
+        $("save").textContent = t("下载验收记录", "Download review");
+        $("note").textContent = t(
+          "离线填写，关闭页面前请下载记录。不会自动上传。独立云账号验收另行进行。",
+          "Offline only. Download before closing. Nothing is sent. Cloud testing is separate.",
+        );
+        $("reset").textContent = t("清空记录", "Reset");
+        $("rows").replaceChildren();
+        questions.forEach(([key, zh, english, zhText, enText], i) => {
+          const row = document.createElement("li"),
+            number = document.createElement("span"),
+            label = document.createElement("label"),
+            title = document.createElement("strong"),
+            desc = document.createElement("small"),
+            select = document.createElement("select");
+          number.textContent = String(i + 1).padStart(2, "0");
+          title.textContent = t(zh, english);
+          desc.textContent = t(zhText, enText);
+          label.htmlFor = select.id = key;
+          select.setAttribute("aria-label", title.textContent);
+          for (const [id, words] of Object.entries(options)) select.add(new Option(t(...words), id));
+          select.dataset.state = select.value = answers[key];
+          select.onchange = () => {
+            answers[key] = select.dataset.state = select.value;
+            update();
+          };
+          label.append(title, desc);
+          row.append(number, label, select);
+          $("rows").append(row);
+        });
+        update();
+      }
+      $("language").onclick = () => {
+        en = !en;
+        render();
+      };
+      $("load").onclick = () => $("file").click();
+      $("file").onchange = async () => {
+        const file = $("file").files[0];
+        if (!file) return;
+        const id = ++loadId;
+        $("file").value = "";
+        report = null;
+        invalid = false;
+        update();
+        try {
+          if (file.size > 4096) throw Error();
+          const data = JSON.parse(await file.text());
+          if (id !== loadId) return;
+          if (
+            data.format !== "acks-local-acceptance/1" ||
+            Object.keys(data).length !== 4 ||
+            !Array.isArray(data.passed)
+          )
+            throw Error();
+          const n = data.passed.length;
+          if (
+            n > stages.length ||
+            !data.passed.every((s, i) => s === stages[i]) ||
+            data.stoppedAt !== (stages[n] ?? null) ||
+            data.tools !== (n >= 6 ? 23 : null)
+          )
+            throw Error();
+          report = { passed: stages.slice(0, n), stoppedAt: stages[n] ?? null, tools: n >= 6 ? 23 : null };
+        } catch {
+          if (id === loadId) invalid = true;
+        }
+        update();
+      };
+      $("save").onclick = () => {
+        const review = { format: "acks-trial-review/1", manual: answers, automated: report };
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify(review, null, 2)], { type: "application/json" }),
+        );
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "acks-review.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
+      };
+      $("reset").onclick = () => {
+        if (!confirm(t("清空本页的试用和演练记录？", "Clear the manual and automated results?"))) return;
+        ++loadId;
+        report = null;
+        invalid = false;
+        for (const key of Object.keys(answers)) answers[key] = "pending";
+        render();
+      };
+      render();
+    </script>
+  </body>
+</html>

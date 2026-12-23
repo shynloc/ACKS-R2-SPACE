@@ -1,0 +1,63 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/acks-dark.svg">
+  <img src="brand/acks-light.svg" alt="ACKS R2 SPACE" width="320">
+</picture>
+
+[Home](README.en.md) · [简体中文](INSTALL.md) · [Client commands and test coverage](CLIENTS.md)
+
+A single-owner workspace for documents and public media on Cloudflare Workers, R2 and D1. Try a non-sensitive sample first. Documents are private until shared. Media links are public.
+
+## Install locally
+
+With Node.js 24 or later, run these commands from the source root.
+
+```sh
+npm ci
+npm run db:migrate:local
+npm run admin:local -- --lang en
+npm run dev
+```
+
+The owner enters a unique administrator username, password and independent session secret in the terminal. Keep .dev.vars private. Sign into [the local workspace](http://127.0.0.1:8787). Under Settings, use `http://127.0.0.1:8787`, leave the preview origin blank, keep three distinct prefixes and verify before saving. Local links work only from this machine.
+
+## Deploy to your account
+
+Use a trusted local or SSH terminal. Cloudflare runs the service. For existing resources, review [operations](docs/OPERATIONS.md#english) first.
+
+1. **Offline plan.** Run the commands below from the source root. For my-space.team.workers.dev enter my-space as the Worker name and team as the account subdomain. For a custom domain use just the hostname. Optionally specify a second hostname for isolated HTML preview. Review the proposed bucket, database, site name and upload limit. Enter y to create workspace.local.json. Alternatively, copy workspace.example.json and edit it manually.
+
+```sh
+npm ci
+npm run setup -- configure --lang en
+npm run setup -- plan --lang en
+npm run typecheck && npm test && npm run build
+npm run setup -- preview --lang en
+```
+
+2. **Review the account.** The owner signs up, checks billing, enables R2 and selects a workers.dev subdomain if needed. Use CLOUDFLARE_ACCOUNT_ID for multiple accounts. Once authorized, run `npx wrangler login` and `npm run setup -- preflight --lang en`. Review DNS, routes, permissions, certificates and costs. Preflight reads cloud resources without creating them.
+3. **First deployment.** The owner runs `npm run admin:secrets -- --lang en` privately and protects the plaintext file. Once costs, resources and release are approved, run `npm run setup -- launch`. Check Settings after signing in, then run `npm run doctor -- https://YOUR-HOST`. Check the receipt before resuming after interruptions.
+4. For manual installation, create a private R2 bucket and D1. Copy wrangler.jsonc.example to wrangler.production.jsonc and fill in DB, BUCKET, Worker name and hosts. Retain ASSETS and run_worker_first. After building and preparing admin secrets, run `npx wrangler d1 migrations apply DB --remote --config wrangler.production.jsonc` and `npx wrangler deploy --config wrangler.production.jsonc --secrets-file admin.secrets.json`. Sign in and verify the instance settings.
+
+### Agent configuration
+
+The example below only prints a plan. Supply non-secret values. Repeat the same command with `--write` to save. For custom hosts replace `--subdomain team` with `--domain files.example.net --preview pages.example.net`. Preview is optional. Never pass passwords, tokens or session secrets as flags.
+
+```sh
+node scripts/setup.mjs configure --worker my-space --subdomain team --site-name "My space" --limit-mib 2048 --json --lang en
+```
+
+**Agent prompt**
+
+> Read the installation and recovery guides. Run npm run test:setup locally. Show the plan from configure --json before using --write. After approval, use my authorized session for read-only checks on the selected account, private bucket, D1, DNS, permissions and cost. List proposed changes and recovery steps. Never read, print or commit credentials. I handle login, billing, consent and admin secret entry. Wait for my approval before creating resources or publishing. Verify access controls, upload, download, sharing, revocation and MCP discovery using a disposable file. Preserve existing data and report any untested steps.
+
+## First use
+
+1. Customize the name, logo, language and upload limit in Settings. Default 1024 MiB, configurable from 1 to 4096 MiB. Local files over 20 MiB use 8 MiB parts. Reselect the same file to resume after a reload.
+2. Use the plus button under Documents, then download the sample and compare it. Each page holds 40 items. Filtering and sorting apply across the result set. Selection applies to this page only. Refresh after changes. Edit tags in Details. Select a tag for exact matches across folders. Search also matches partial names and tags.
+3. Share a document with a passcode, expiry and download policy. Send the code separately. Try a private window, revoke the link under Shares, then reload. Paths are guessable. Totals cover the filtered links still on record. Views count content requests, not unique visitors.
+4. Web deletions go to Trash in the sidebar or Account on mobile. Items consume storage until permanently deleted. Restore to an existing parent with a free name. Shares stay disabled. Restoring media reopens its direct URL. **Overwrites, the legacy delete API and MCP deletes bypass Trash.** Restore anything you want to keep before backing up. Archives exclude trash.
+5. Under Connections choose your client, check discovery and approve the intended application. Try get_storage_stats first. Revoke apps and personal tokens individually on the same page.
+
+## Remove an installation
+
+Pause writes and restore wanted items. Verify a backup before proceeding. Revoke shares, apps and personal tokens, end sessions and remove client connections. For local mode stop the process with Ctrl+C. Remove dedicated state and secrets only when no longer needed. In the cloud, detach dedicated domains and routes, disable schedules and remove the Worker. Retained storage can still incur charges. Before permanent removal confirm account, resource IDs, backups and other users, then remove dedicated R2 contents, bucket, D1 and deployment tokens separately. Keep shared resources intact.

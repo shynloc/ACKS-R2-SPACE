@@ -1,0 +1,29 @@
+/* ACKS workbench colors. The base Liquid Glass tokens remain independent of
+   the selected product palette and the user's light/dark preference. */
+:root[data-palette="acks"] {
+  --ink-black: #111315;
+  --rail-black: #101013;
+  --orange: #ff701a;
+  --orange-deep: #b94700;
+  --klein: #002fa7;
+  --paper: #f8f8fa;
+  --bg: light-dark(var(--paper), var(--rail-black));
+  --surface: light-dark(#f1f1f4, #2b2b30);
+  --card: light-dark(#fff, #1c1c20);
+  --border: light-dark(#d9d9df, #414147);
+  --text: light-dark(var(--ink-black), #fff);
+  --text-2: light-dark(#3a3a40, #dedee3);
+  --text-3: light-dark(#686871, #babac3);
+  --accent: var(--orange);
+  --accent-link: light-dark(#1844b8, #acc7ff);
+  --accent-subtle: light-dark(#eef2ff, #252e47);
+  --focus: light-dark(#1844b8, #acc7ff);
+  --success: light-dark(#19704b, #72dba4);
+  --warning: light-dark(#805300, #ffbf4d);
+  --danger: light-dark(#b42318, #ff857a);
+}
+
+::selection {
+  background: var(--klein);
+  color: white;
+}

@@ -1,0 +1,219 @@
+:root {
+  color-scheme: light;
+  --spring-lens: cubic-bezier(0.24, 1.38, 0.44, 1);
+  --line: color-mix(in srgb, var(--border) 48%, var(--card));
+  --quiet: color-mix(in srgb, var(--text-3) 78%, var(--text));
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+  }
+}
+html {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/22px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+body {
+  margin: 0;
+  isolation: isolate;
+  min-height: 100dvh;
+}
+/* Neutral light sweeps are visible through the shell, never through text rows. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+body::before {
+  background:
+    radial-gradient(
+      ellipse 90% 115% at -26% -52%,
+      transparent 74%,
+      light-dark(#dadde7, #2e3039) 94%,
+      light-dark(white, #575962) 94.4%,
+      transparent 95%
+    ),
+    radial-gradient(ellipse 78% 89% at 97% -45%, light-dark(#e3e6ee, #23252e) 56%, transparent 87%),
+    linear-gradient(155deg, light-dark(#f1f3f9, #181a22), var(--bg) 47%, light-dark(#e4e7ee, #20212a));
+}
+body::after {
+  background:
+    radial-gradient(
+      ellipse 85% 105% at 115% 108%,
+      transparent 61%,
+      light-dark(#fff9, #ffffff09) 80%,
+      light-dark(#fff, #ffffff35) 80.4%,
+      light-dark(#c9cedd63, #07081252) 81%,
+      transparent 85%
+    ),
+    radial-gradient(
+      ellipse 60% 84% at -21% 112%,
+      light-dark(#c3c9d9, #292b35) 0%,
+      transparent 73%,
+      light-dark(white, #ffffff20) 88%,
+      transparent 89%
+    );
+}
+.optics {
+  position: fixed;
+  pointer-events: none;
+  overflow: hidden;
+}
+svg.lucide {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.5;
+  flex: none;
+}
+button,
+a,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+a,
+button {
+  cursor: pointer;
+  transition:
+    background var(--ease-hover),
+    color var(--ease-hover),
+    box-shadow var(--ease-hover),
+    scale var(--ease-hover);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+button:active:not(:disabled),
+.primary:active {
+  scale: 0.96;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+h2,
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+small,
+.mono {
+  display: block;
+  font-size: 12px;
+  color: var(--quiet);
+  line-height: 18px;
+}
+.mono,
+kbd {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.icon-btn,
+.round,
+.primary,
+.secondary,
+.sort,
+.preview-link,
+.manage button,
+.group a,
+.flow button,
+.file-icon,
+.crumbs,
+.crumbs span,
+.search,
+.tabs button,
+.capacity span,
+.asset-name,
+.inspector h4,
+.group h2,
+.duration,
+.share-status,
+.open-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.icon-btn,
+.round {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--text-2);
+}
+.icon-btn:hover:not(:disabled),
+.secondary:hover,
+.manage button:hover,
+.sort:hover {
+  background: var(--accent-subtle);
+  color: var(--accent-link);
+}
+.primary,
+.secondary,
+.sort {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-weight: 550;
+}
+.primary {
+  background: var(--text);
+  color: var(--card);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  box-shadow: 0 2px 5px #0001;
+}
+.primary:hover {
+  background: var(--text-2);
+}
+.secondary {
+  background: var(--surface);
+  color: var(--accent-link);
+}
+.danger,
+[role="alert"] {
+  color: var(--danger);
+}
+progress {
+  width: 100%;
+  height: 6px;
+  display: block;
+  margin: 12px 0 8px;
+  background: var(--line);
+  border-radius: 99px;
+  overflow: hidden;
+  appearance: none;
+  color: var(--accent);
+}
+progress::-webkit-progress-bar {
+  background: var(--line);
+}
+progress::-webkit-progress-value {
+  background: currentColor;
+  border-radius: 99px;
+}
+progress.warning {
+  color: var(--warning);
+}
+progress.over {
+  color: var(--danger);
+}

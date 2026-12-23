@@ -1,0 +1,25 @@
+name: 故障报告 / Bug report
+description: 使用虚构数据复现问题 / Reproduce with synthetic data
+body:
+  - type: markdown
+    attributes:
+      value: "安全问题走 SECURITY.md 私密报告。Do not include credentials, hostnames, private links, file data or archives."
+  - type: textarea
+    id: environment
+    attributes:
+      label: 版本与环境 / Version and environment
+      description: Commit or release, local or cloud, browser or MCP client version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 最简复现步骤 / Steps using sample data
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 预期与实际结果 / Expected and actual results
+    validations:
+      required: true

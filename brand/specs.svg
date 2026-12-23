@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 687 33" width="687" height="33" font-family="Arial,sans-serif" font-size="15" text-anchor="middle">
+<g transform="translate(1 1)"><rect width="123" height="30" rx="7" fill="#22242b"/><path d="M72 0h44q7 0 7 7v16q0 7 -7 7h-44z" fill="#002fa7"/><g fill="#fff"><text x="36.0" y="20">Node.js</text><text x="97.5" y="20">24+</text></g></g>
+<g transform="translate(132 1)"><rect width="161" height="30" rx="7" fill="#22242b"/><path d="M78 0h76q7 0 7 7v16q0 7 -7 7h-76z" fill="#9b3900"/><g fill="#fff"><text x="39.0" y="20">Runtime</text><text x="119.5" y="20">Workers</text></g></g>
+<g transform="translate(301 1)"><rect width="132" height="30" rx="7" fill="#22242b"/><path d="M53 0h72q7 0 7 7v16q0 7 -7 7h-72z" fill="#002fa7"/><g fill="#fff"><text x="26.5" y="20">MCP</text><text x="92.5" y="20">23 tools</text></g></g>
+<g transform="translate(441 1)"><rect width="123" height="30" rx="7" fill="#22242b"/><path d="M54 0h62q7 0 7 7v16q0 7 -7 7h-62z" fill="#002fa7"/><g fill="#fff"><text x="27.0" y="20">Auth</text><text x="88.5" y="20">OAuth</text></g></g>
+<g transform="translate(572 1)"><rect width="114" height="30" rx="7" fill="#22242b"/><path d="M72 0h35q7 0 7 7v16q0 7 -7 7h-35z" fill="#9b3900"/><g fill="#fff"><text x="36.0" y="20">MITNC</text><text x="93.0" y="20">1.0</text></g></g>
+</svg>

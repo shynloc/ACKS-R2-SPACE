@@ -1,0 +1,229 @@
+:root {
+  --duration-ios: 210ms;
+  --duration-lens: 220ms;
+  --ease-scene: cubic-bezier(0.22, 0.72, 0.28, 1);
+}
+@keyframes flow {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes scene-in {
+  from {
+    opacity: 0.08;
+    transform: translateY(5px);
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes rail-in {
+  from {
+    width: 0;
+    margin-left: 0;
+  }
+}
+@keyframes rail-out {
+  to {
+    width: 0;
+    margin-left: 0;
+    opacity: 0;
+  }
+}
+.scene,
+.storage-body {
+  animation: scene-in var(--duration-ios) var(--ease-scene);
+}
+.scene[aria-busy="true"] {
+  opacity: 0.55;
+  transition: opacity 200ms ease;
+}
+.scene[aria-busy="true"] .hit {
+  pointer-events: none;
+}
+.loading {
+  animation: fade 180ms 300ms both;
+}
+.asset {
+  animation: fade 190ms var(--ease-scene);
+}
+.scene .settings {
+  padding-top: 0;
+}
+.scene .settings h1 {
+  margin-top: 0;
+}
+.drawer[open] {
+  animation: slide-in var(--duration-ios) var(--ease-scene);
+}
+@media (max-width: 767px) {
+  .drawer[open] {
+    animation-name: slide-up;
+  }
+}
+.flow[data-leaving="true"],
+.operation[data-leaving="true"],
+.drawer[data-leaving="true"] {
+  animation: leave 190ms var(--ease-scene) forwards;
+  pointer-events: none;
+}
+dialog[open]::backdrop {
+  animation: fade 200ms ease;
+}
+dialog[data-leaving="true"]::backdrop {
+  animation: fade 190ms ease reverse forwards;
+}
+@media (min-width: 1280px) {
+  .stage {
+    gap: 0;
+  }
+  .inspector-rail {
+    position: sticky;
+    top: 96px;
+    flex: none;
+    width: 360px;
+    margin-left: 16px;
+    overflow: clip;
+    border-radius: 20px;
+    animation: rail-in var(--duration-ios) var(--ease-scene);
+  }
+  .inspector-rail .inspector {
+    position: relative;
+    top: 0;
+    animation: slide-in var(--duration-ios) var(--ease-scene);
+  }
+  .inspector-rail[data-leaving="true"] {
+    animation: rail-out 190ms var(--ease-scene) forwards;
+  }
+}
+/* Glass controls lift only for the duration of an interaction. */
+@keyframes open-menu {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+    border-radius: 52px;
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+@keyframes reveal-options {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(-4px);
+  }
+}
+.flow {
+  animation: open-menu 230ms var(--spring-ios);
+}
+.flow button {
+  animation: reveal-options 165ms 52ms both;
+}
+.switch-line input::before {
+  box-shadow:
+    inset 0 1px 1px #fff,
+    0 2px 5px #11131526;
+  transition:
+    transform 250ms var(--spring-lens),
+    scale 180ms var(--spring-lens),
+    background 150ms;
+}
+.switch-line input:active::before {
+  scale: 1.45 1.24;
+  background: #ffffff69;
+  box-shadow:
+    inset 0 1px 2px #fffd,
+    inset -1px -1px 2px #fffb,
+    0 4px 12px #11131530;
+}
+.search:focus-within {
+  background: var(--card);
+  box-shadow:
+    inset 0 1px #ffffff67,
+    0 4px 14px #16182713,
+    0 0 0 2px var(--focus);
+}
+.search kbd {
+  transition:
+    opacity 0.16s,
+    transform 0.24s var(--spring-ios);
+}
+.search:focus-within kbd,
+.search:has(input:not(:placeholder-shown)) kbd {
+  transform: scale(0.45) translateX(14px);
+  opacity: 0;
+}
+.sort,
+.round,
+.primary {
+  transition:
+    scale 245ms var(--spring-lens),
+    background 0.16s,
+    box-shadow 0.16s;
+}
+.sort:active:not(:disabled),
+.round:active:not(:disabled),
+.primary:active:not(:disabled) {
+  scale: 1.055 1.09;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-property: opacity, color, background-color !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+    animation: none !important;
+  }
+  .scene,
+  .storage-body,
+  .flow,
+  .operation,
+  .queue,
+  .drawer,
+  .inspector-rail,
+  .drop-mask {
+    animation: fade 120ms !important;
+  }
+  [data-leaving="true"],
+  dialog[data-leaving="true"]::backdrop {
+    animation: fade 120ms reverse forwards !important;
+  }
+  .switch-line input:active::before,
+  .sort:active:not(:disabled),
+  .round:active:not(:disabled),
+  .primary:active:not(:disabled),
+  button:active:not(:disabled),
+  .primary:active {
+    scale: 1;
+  }
+  .queue :is([data-phase="准备中"], [data-phase="合并中"]) .track::before {
+    display: none;
+  }
+}

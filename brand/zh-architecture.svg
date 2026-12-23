@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 376" width="1180" height="376" role="img" aria-label="Browser and MCP clients use one Worker connected to R2 and D1">
+<rect width="1180" height="376" rx="26" fill="#eef1f7"/>
+<g stroke="#526690" stroke-width="2.6" fill="none">
+ <path d="M278 108H350Q370 108 370 130V168Q370 188 390 188H452M278 268H350Q370 268 370 246V208Q370 188 390 188M722 188H788Q808 188 808 168V128Q808 108 828 108H902M788 188Q808 188 808 208V248Q808 268 828 268H902"/>
+</g>
+<g fill="#ff701a"><circle cx="370" cy="188" r="8"/><circle cx="808" cy="188" r="8"/></g>
+<g font-family="Arial,PingFang SC,Microsoft YaHei,sans-serif">
+<g transform="translate(30 52)">
+<rect width="248" height="112" rx="18" fill="#fff"/>
+<text x="124.0" y="46" fill="#14171e" font-weight="700" text-anchor="middle" font-size="27">工作台</text>
+<text x="124.0" y="82" fill="#14171e" opacity=".84" text-anchor="middle" font-size="20">文件与分享</text></g>
+<g transform="translate(30 212)">
+<rect width="248" height="112" rx="18" fill="#fff"/>
+<text x="124.0" y="46" fill="#14171e" font-weight="700" text-anchor="middle" font-size="27">MCP 客户端</text>
+<text x="124.0" y="82" fill="#14171e" opacity=".84" text-anchor="middle" font-size="20">OAuth 或 PAT</text></g>
+<g transform="translate(453 132)">
+<rect width="270" height="112" rx="18" fill="#002fa7"/>
+<text x="135.0" y="46" fill="#fff" font-weight="700" text-anchor="middle" font-size="27">Worker</text>
+<text x="135.0" y="82" fill="#fff" opacity=".84" text-anchor="middle" font-size="20">认证、授权与路由</text></g>
+<g transform="translate(902 52)">
+<rect width="248" height="112" rx="18" fill="#fff"/>
+<text x="124.0" y="46" fill="#14171e" font-weight="700" text-anchor="middle" font-size="27">R2</text>
+<text x="124.0" y="82" fill="#14171e" opacity=".84" text-anchor="middle" font-size="20">私有桶 · 文件字节</text></g>
+<g transform="translate(902 212)">
+<rect width="248" height="112" rx="18" fill="#fff"/>
+<text x="124.0" y="46" fill="#14171e" font-weight="700" text-anchor="middle" font-size="27">D1</text>
+<text x="124.0" y="82" fill="#14171e" opacity=".84" text-anchor="middle" font-size="20">索引、分享与授权</text></g>
+</g></svg>

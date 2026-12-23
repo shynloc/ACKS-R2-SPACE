@@ -1,0 +1,197 @@
+.usage-page {
+  max-width: 1160px;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.usage-page header,
+.usage-page h2,
+.usage-page a,
+.forecast th span,
+.forecast-inputs span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.usage-page header {
+  justify-content: space-between;
+}
+.usage-page h1 {
+  font-size: 23px;
+  font-weight: 660;
+  letter-spacing: -0.035em;
+}
+.usage-page .usage {
+  margin: 14px 0 12px;
+}
+.usage-page .usage :is(span, small),
+.usage-page p {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.6;
+}
+.usage-page h2 {
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+}
+.usage-page h2 svg {
+  color: var(--accent-link);
+}
+.usage-page a {
+  display: inline-flex;
+  color: var(--accent-link);
+  gap: 2px;
+}
+.usage-page a svg.lucide {
+  width: 15px;
+  height: 15px;
+}
+.usage-page progress {
+  color: var(--accent-link);
+}
+.usage-page .warning,
+.usage-page .limit-alert {
+  color: var(--warning);
+}
+.usage-page .over {
+  color: var(--danger);
+}
+.forecast {
+  margin-top: 26px;
+  padding: 24px;
+  --blur: 12px;
+}
+.forecast header strong {
+  font-size: 24px;
+  font-weight: 630;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.forecast h2 {
+  font-size: 19px;
+}
+.forecast p {
+  margin-top: 7px;
+}
+.forecast-inputs {
+  margin: 20px 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.forecast-inputs label {
+  font-weight: 540;
+  min-width: 0;
+}
+.forecast-inputs span {
+  margin-top: 7px;
+  padding-inline: 13px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 13px;
+}
+.forecast-inputs span:focus-within {
+  outline: 2px solid var(--focus);
+}
+.forecast-inputs input {
+  outline: none;
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  font-size: 16px;
+  color: var(--text);
+}
+.forecast table {
+  border-collapse: collapse;
+  text-align: right;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.forecast tr {
+  border-bottom: 1px solid var(--line);
+}
+.forecast td,
+.forecast th {
+  padding-block: 14px;
+  overflow-wrap: anywhere;
+}
+.forecast th {
+  font-weight: 550;
+}
+.forecast th:first-child {
+  text-align: left;
+}
+.forecast thead {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.forecast tbody tr:first-child svg {
+  color: var(--accent-link);
+}
+.forecast tbody tr:last-child svg {
+  color: var(--orange);
+}
+.forecast > p:last-child {
+  margin-top: 16px;
+}
+@container (max-width:720px) {
+  .usage-page .usage {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .usage-page .usage section:first-child {
+    grid-column: 1/-1;
+  }
+  .usage-page .usage section {
+    padding: 16px;
+  }
+  .usage-page .usage strong {
+    font-size: 21px;
+    display: block;
+    margin: 12px 0 4px;
+    overflow-wrap: anywhere;
+  }
+  .forecast {
+    padding: 18px;
+  }
+  .forecast header {
+    flex-wrap: wrap;
+  }
+  .forecast-inputs {
+    gap: 10px;
+  }
+  .forecast-inputs span {
+    padding-inline: 9px;
+  }
+  .forecast table {
+    font-size: 13px;
+    table-layout: fixed;
+  }
+  .forecast th span {
+    gap: 4px;
+  }
+  .forecast th svg.lucide {
+    width: 15px;
+  }
+}
+@container (max-width:420px) {
+  .forecast th span svg.lucide {
+    display: none;
+  }
+  .forecast tbody {
+    font-size: 12px;
+  }
+  .forecast thead {
+    font-size: 12px;
+  }
+  .forecast-inputs label {
+    font-size: 13px;
+  }
+}
+@media (max-width: 767px) {
+  .usage-page > header h1 {
+    font-size: 18px;
+  }
+}

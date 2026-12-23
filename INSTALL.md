@@ -1,0 +1,63 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/acks-dark.svg">
+  <img src="brand/acks-light.svg" alt="ACKS R2 SPACE" width="320">
+</picture>
+
+[首页](README.md) · [English](INSTALL.en.md) · [客户端命令与实测范围](CLIENTS.md)
+
+把文档、图片和分享放在自己的 Cloudflare 账号中。单管理员通过网页或 MCP 管理文件。文档默认私有，图床直链公开。先用一个不含隐私的样例文件试运行。
+
+## 选一条安装路径
+
+**只在本机试用**　安装 Node.js 24 或更高版本，在源码根目录运行以下命令。站主在终端交互输入唯一管理员账号、密码和独立会话密钥。妥善保管生成的 .dev.vars。
+
+```sh
+npm ci
+npm run db:migrate:local
+npm run admin:local
+npm run dev
+```
+
+打开 [本机工作台](http://127.0.0.1:8787)，登录后进入实例设置，主地址填 `http://127.0.0.1:8787`。预览地址留空，保留三个不同前缀，验证并保存。本地数据留在本机，链接只能在本机使用。
+
+## 部署到自己的 Cloudflare
+
+可在可信本机或 SSH 服务器运行。上线后由 Cloudflare 托管。全新资源可使用终端向导，也可以由 Agent 生成同一份计划。已有数据请先看[恢复与升级](docs/OPERATIONS.md)，不要重新初始化。
+
+1. **离线准备**　在源码根目录运行以下命令。填写 Worker 名称。没有自己的域名时选择 workers.dev，只填账号子域前缀。例如地址为 my-space.team.workers.dev 时，填 my-space 和 team。有自有域名时填主机名，不带协议或路径。可另填独立的 HTML 预览主机名。向导会生成桶名和数据库名，并在写入前展示结果。输入 y 才会新建 workspace.local.json。也可复制 workspace.example.json 后手动编辑。
+
+```sh
+npm ci
+npm run setup -- configure --lang zh
+npm run setup -- plan
+npm run typecheck && npm test && npm run build
+npm run setup -- preview
+```
+
+2. **账号核对**　站主注册账号、核准费用、启用 R2，完成登录与二次认证。没有域名时还需开通 workers.dev 子域。多账号时用 CLOUDFLARE_ACCOUNT_ID 选定目标。获准后运行 `npx wrangler login` 和 `npm run setup -- preflight`。这一步读取云端资源，不会创建资源。检查路由和 DNS，人工核对提示中未验证的权限、证书和费用。
+3. **首次发布**　站主在交互终端运行 `npm run admin:secrets -- --lang zh`，保护好生成的私有明文文件。确认创建和发布范围后执行 `npm run setup -- launch`，创建私有桶与 D1、执行迁移并发布。首次登录后核对站名和上传上限，运行 `npm run doctor -- https://实际主机名`。若中断，按[恢复手册](docs/OPERATIONS.md)核对已有资源。
+4. 偏好手动配置时，自行创建私有桶、D1 和 Worker 配置。从 wrangler.jsonc.example 复制出 wrangler.production.jsonc，填入真实的 DB、BUCKET、主机名和域名设置，保留 ASSETS 和 run_worker_first。先构建并设置管理员密钥，再执行 `npx wrangler d1 migrations apply DB --remote --config wrangler.production.jsonc` 和 `npx wrangler deploy --config wrangler.production.jsonc --secrets-file admin.secrets.json`。登录后在设置页验证保存。已有数据按运维手册先备份再升级。
+
+### 交给 Agent
+
+以下示例仅输出计划。把示例值替换为自己的非敏感信息。需要保存时在同一条命令末尾加 `--write`。使用自己的域名时以 `--domain files.example.net --preview pages.example.net` 替代 `--subdomain team`，预览可省略。不要将账号密码、Token 或会话密钥放进参数。
+
+```sh
+node scripts/setup.mjs configure --worker my-space --subdomain team --site-name "我的工作台" --limit-mib 2048 --json
+```
+
+**可复制的提示词**
+
+> 阅读安装与恢复手册。先运行 npm run test:setup，并用 configure --json 输出计划供我核对。确认后用 --write 保存。取得读取授权后，用我的已授权会话只读检查选定账号、私有桶、D1、域名、权限和费用。给出资源清单及回退办法。不要读取、打印或提交密钥。账号登录、付款、授权和管理员凭据由我本人完成。只有经我确认后，才创建新资源或发布。上线后用样例验证匿名拦截、上传、下载、分享、吊销和 MCP 发现。保留原有数据，说明哪些项目尚未实测。
+
+## 第一次使用
+
+1. 在「实例设置」定制站名、Logo、界面语言和单文件上限。默认 1024 MiB，可设 1–4096 MiB。大于 20 MiB 的本机文件使用 8 MiB 分片。重开页面续传需重新选择同一文件。
+2. 在「文档与页面」点「+」上传样例，下载并核对。每页 40 项，筛选和排序覆盖整个查询。批量选择只针对当前页。目录内容变化时刷新再选择。文件详情里编辑标签，点标签可跨目录精确筛选。普通搜索同时匹配名称与标签。
+3. 选择文件并创建分享，设置提取码、有效期和下载权限。把链接和提取码分开发送。在无痕窗口验证访问，再到「分享管理」撤销并刷新访客页。可读路径能被猜测。统计随筛选变化，代表当前保留分享的累计次数，不代表独立访客。
+4. 网页删除进入回收站。桌面从侧栏进入，手机从「我的」进入。文件继续占用 R2 空间，手动永久删除后释放。恢复需要原父目录和空闲名称，分享需重新创建，图床恢复后原直链重新公开。**覆盖写入、旧删除 API 和 MCP 删除不会进回收站。** 常规备份排除回收站，备份前先恢复需要保留的资料。
+5. 进入「MCP 与 OAuth 接入」选择客户端。命令包含本实例地址。检查发现接口、确认客户端授权后，先只读调用 get_storage_stats。可在同页单独吊销应用或个人令牌。
+
+## 停用与卸载
+
+暂停写入，恢复需要保留的回收站文件，完成并验证备份。撤销分享、OAuth 和个人令牌，退出全部会话，移除客户端连接。仅本地试用时按 Ctrl+C 停止进程。确认不再需要本地数据后才移除该实例专用状态目录和私有凭据。云端先解除专用域名和路由、停用定时任务并移除对应 Worker。保留桶和 D1 便于恢复，继续留意账单。永久清除前再次核对账号、资源 ID、备份和其他使用者，分别删除此实例专用的 R2 内容、桶、D1 和部署令牌。不要移除共享资源。

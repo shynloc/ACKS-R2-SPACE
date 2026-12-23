@@ -1,0 +1,45 @@
+name: Workspace checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: workspace-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  WRANGLER_SEND_METRICS: "false"
+  WRANGLER_HIDE_BANNER: "true"
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: npm ci --no-fund --no-audit
+      - name: Check third-party notices
+        run: node scripts/notices.mjs --check
+      - name: Check types
+        run: npm run typecheck
+      - name: Authentication, storage, sharing, OAuth and recovery
+        run: npm test
+      - name: Build and simulate Worker upload
+        run: npm run build && npm run check:bundle
+      - name: Test isolated backup and restore
+        run: npm run test:recovery
+      - name: Check large directories and multipart workloads
+        run: npm run test:capacity
+      - name: Test interrupted transfers in desktop and mobile Chromium
+        run: CHROME_PATH="$(command -v google-chrome)" node scripts/test-resume.mjs
+      - name: Check generated workers.dev and custom domain configurations locally
+        run: node scripts/test-setup.mjs
+      - name: Verify first use, guest access, OAuth revocation and recovery
+        run: CHROME_PATH="$(command -v google-chrome)" node scripts/test-acceptance.mjs

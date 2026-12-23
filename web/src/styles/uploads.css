@@ -1,0 +1,289 @@
+.topbar .primary.upload,
+.mobile-head header .round:last-child {
+  background: var(--orange);
+  color: var(--ink-black);
+  border: 1px solid #00000008;
+  box-shadow:
+    inset 0 1px 1px #ffffff80,
+    0 2px 6px #21110914;
+  border-radius: 999px;
+}
+.topbar .primary.upload:hover,
+.mobile-head header .round:last-child:hover {
+  background: #ff853a;
+}
+.topbar .upload svg:first-child,
+.mobile-head header .round:last-child svg {
+  width: 23px;
+  height: 23px;
+  stroke-width: 2.4;
+}
+.upload-area {
+  min-height: calc(100dvh - 112px);
+  position: relative;
+}
+.pick-files {
+  width: 100%;
+  border: 1px dashed var(--border);
+  color: var(--text-2);
+  min-height: clamp(240px, 45dvh, 470px);
+}
+.pick-files:hover {
+  --tint: light-dark(#ffffff8a, #31344266);
+  border-color: var(--accent);
+}
+.pick-files svg.lucide,
+.drop-mask svg.lucide {
+  width: 44px;
+  height: 44px;
+  color: var(--accent-link);
+}
+.pick-files strong {
+  font-size: 18px;
+  color: var(--text);
+}
+.drop-mask {
+  pointer-events: none;
+  position: absolute;
+  z-index: 8;
+  inset: -5px;
+  isolation: isolate;
+  border: 2px dashed var(--orange);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--surface) 42%, transparent);
+  animation: fade 180ms ease-out;
+}
+.drop-mask > div {
+  width: min(390px, 90%);
+  margin: auto;
+  padding: 28px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  position: sticky;
+  top: 38dvh;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.drop-mask strong {
+  font-size: 19px;
+  line-height: 28px;
+}
+.drop-mask span {
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  max-width: 100%;
+}
+.queue,
+.queue-mini {
+  position: fixed;
+  inset: auto 24px 24px auto;
+  z-index: 32;
+  color: var(--text);
+  animation: slide-up var(--duration-ios) var(--spring-ios);
+}
+.queue {
+  width: min(390px, calc(100vw - 32px));
+  padding: 8px;
+  --tint: light-dark(#ffffffb3, #19191ede);
+}
+.queue-mini,
+.queue header,
+.queue li,
+.queue-numbers,
+.queue .retry {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.queue-mini {
+  padding: 12px 20px;
+  font-weight: 550;
+}
+.queue-mini strong,
+.queue [data-phase="失败"] > svg,
+.queue [data-phase="失败"] .queue-numbers span:first-child {
+  color: var(--danger);
+}
+.queue header {
+  padding: 0 0 5px 10px;
+  gap: 4px;
+}
+.queue header > svg,
+.queue-mini > svg {
+  color: var(--accent-link);
+}
+.queue h2 {
+  flex: 1;
+  font-size: 15px;
+  padding-left: 6px;
+}
+.queue ul {
+  max-height: min(408px, 50dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 14px;
+  scrollbar-width: thin;
+  background: var(--card);
+}
+.queue li {
+  padding: 14px 6px 14px 12px;
+  align-items: flex-start;
+}
+.queue li + li {
+  border-top: 1px solid var(--line);
+}
+.queue li > svg {
+  color: var(--accent-link);
+  margin-top: 2px;
+}
+.queue [data-phase="完成"] > svg,
+.queue [data-phase="完成"] .queue-numbers span:first-child {
+  color: var(--success);
+}
+.queue li .icon-btn {
+  margin-top: -8px;
+}
+.queue-file {
+  flex: 1;
+  min-width: 0;
+}
+.queue-file strong {
+  display: block;
+  font-weight: 550;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.queue-numbers {
+  margin: 4px 0 8px;
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 18px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.queue-numbers span:first-child {
+  margin-right: auto;
+}
+.queue-numbers b {
+  font-weight: 600;
+  color: var(--text);
+  min-width: 34px;
+  text-align: right;
+}
+.track {
+  height: 5px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.track span {
+  display: block;
+  background: var(--orange);
+  height: 100%;
+  border-radius: inherit;
+  transition: width 150ms ease-out;
+}
+.queue [data-phase="完成"] .track span {
+  background: var(--success);
+}
+.queue [data-phase="失败"] .track span {
+  background: var(--danger);
+}
+.queue :is([data-phase="准备中"], [data-phase="合并中"]) .track::before {
+  content: "";
+  display: block;
+  height: 100%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--orange), transparent);
+  animation: working 1s ease-in-out infinite;
+}
+@keyframes working {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.queue-file p {
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  margin-top: 8px;
+}
+.queue .retry {
+  gap: 6px;
+  color: var(--accent-link);
+  font-weight: 600;
+  min-height: 36px;
+}
+.retry svg.lucide {
+  width: 16px;
+}
+.toast {
+  pointer-events: none;
+  --tint: light-dark(#ffffffc4, #1c1c21e0);
+}
+.toast:popover-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: fade 180ms ease;
+}
+.toast[role="status"] svg {
+  color: var(--success);
+}
+.toast[role="alert"] {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 46%, transparent);
+}
+.workspace:has(.queue, .queue-mini) .toast {
+  inset: auto auto 28px 50%;
+  transform: translateX(-50%);
+}
+@media (max-width: 767px) {
+  .upload-area {
+    min-height: calc(100dvh - 210px);
+  }
+  .queue,
+  .queue-mini {
+    right: 16px;
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+  .queue .retry {
+    min-height: 44px;
+  }
+  .workspace:has(.queue, .queue-mini) .toast {
+    inset: calc(92px + env(safe-area-inset-top)) auto auto 50%;
+    transform: translateX(-50%);
+  }
+}
+
+.queue .resume-details {
+  display: grid;
+  gap: 2px;
+  margin-top: 9px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.resume-details small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.queue li:is([data-phase="已暂停"], [data-phase="待选择"], [data-phase="待重连"]) .track span {
+  background: var(--accent-link);
+}
+.queue [data-phase="校验中"] .track {
+  background: var(--accent-subtle);
+}
+.queue .queue-file .retry {
+  min-height: 44px;
+}
+.queue-offline {
+  font-size: 13px;
+  padding: 0 12px 12px;
+  color: var(--text-2);
+}

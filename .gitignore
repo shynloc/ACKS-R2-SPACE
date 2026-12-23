@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+web/dist/
+coverage/
+
+# Wrangler / local Cloudflare state
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Local secrets and generated config
+.env
+.env.*
+!.env.example
+# wrangler.jsonc is committed with placeholder IDs only.
+# Put real account IDs in an untracked local override if needed.
+wrangler.local.jsonc
+
+# Logs and OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Test / cache
+.vite/
+*.tsbuildinfo
+
+# Personal production deploy config (never commit)
+wrangler.production.toml
+wrangler.production.jsonc
+workspace.local.json
+admin.secrets.json
+
+# Private workspace archives and provisioning receipts
+/backups/
+/.acks/
+*.backup.sql
+
+# Optional local acceptance reports
+/acks-acceptance-*.json
+/acks-review*.json

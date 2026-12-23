@@ -1,0 +1,640 @@
+/* Shares sit above file hit targets; their actions never select the underlying row. */
+.share-status {
+  font-size: 12px;
+  gap: 4px;
+}
+button.share-status {
+  position: relative;
+  z-index: 2;
+  width: fit-content;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+button.share-status:hover,
+.share-status.live {
+  color: var(--accent-link);
+  background: var(--surface);
+}
+.share-status.live {
+  background: var(--accent-subtle);
+}
+.inspector-sharing h4 {
+  display: flex;
+  justify-content: flex-start;
+}
+.inspector-sharing > a,
+.inspector-sharing > button:not(.secondary) {
+  color: var(--accent-link);
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  margin-right: 12px;
+}
+.inspector-sharing .secondary {
+  margin-right: 14px;
+}
+.inspector-sharing .copy-shares {
+  margin-top: 8px;
+}
+.copy-shares,
+.share-actions,
+.share-dialog header,
+.share-file,
+.code-field,
+.switch-line,
+.share-main > div,
+.share-life,
+.counters,
+.protected,
+.visitor-card header,
+.visitor-file,
+.visitor-card label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.copy-shares,
+.share-actions {
+  flex-wrap: wrap;
+}
+.copy-shares button,
+.share-actions button,
+.code-field button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  min-height: 38px;
+  border-radius: 10px;
+  padding: 0 10px;
+}
+.copy-shares button {
+  background: var(--card);
+  color: var(--accent-link);
+  border: 1px solid var(--line);
+}
+.copy-shares button:hover,
+.share-actions button:hover,
+.code-field button:hover {
+  background: var(--surface);
+}
+.copy-shares svg.lucide,
+.share-actions svg.lucide,
+.code-field svg.lucide,
+.counters svg.lucide,
+.protected svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.share-dialog {
+  margin: auto;
+  width: min(464px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 22px 26px 26px;
+  animation: flow var(--duration-ios) var(--spring-ios);
+  --tint: light-dark(#ffffffb8, #202027cf);
+}
+.share-dialog[data-leaving="true"] {
+  animation: leave 190ms ease forwards;
+}
+.share-dialog header {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.share-dialog h2 {
+  font-size: 20px;
+}
+.share-file {
+  padding: 14px;
+  background: var(--card);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  gap: 12px;
+}
+.share-file svg,
+.visitor-file svg {
+  color: var(--accent-link);
+}
+.share-dialog form,
+.share-result,
+.visitor-card,
+.visitor-card form,
+.visitor-error {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.share-dialog form,
+.share-result {
+  margin-top: 18px;
+}
+.share-dialog h3 {
+  font-size: 14px;
+}
+.share-dialog .tabs {
+  width: 100%;
+  border-radius: 99px;
+}
+.share-dialog .tabs .lens {
+  border-radius: 99px;
+}
+.share-dialog .tabs button {
+  min-width: 0;
+  padding: 0 3px;
+}
+.switch-line {
+  justify-content: space-between;
+  min-height: 36px;
+  font-weight: 550;
+}
+.switch-line input {
+  appearance: none;
+  cursor: pointer;
+  height: 26px;
+  width: 46px;
+  border-radius: 99px;
+  background: light-dark(#87878b, #64646a);
+  padding: 3px;
+  transition: background 0.2s;
+}
+.switch-line input::before {
+  display: block;
+  content: "";
+  width: 20px;
+  height: 20px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.2s var(--spring-ios);
+}
+.switch-line input:checked {
+  background: var(--orange);
+}
+.switch-line input:checked::before {
+  transform: translateX(20px);
+}
+.share-note {
+  display: grid;
+  gap: 8px;
+}
+.share-note input,
+.code-field,
+.share-dialog input[type="datetime-local"],
+.visitor-card input {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-height: 46px;
+  padding: 0 12px;
+  width: 100%;
+  min-width: 0;
+}
+.code-field input {
+  background: transparent;
+  min-width: 0;
+  flex: 1;
+}
+.code-field button {
+  color: var(--accent-link);
+  padding: 0 4px;
+}
+.share-result a,
+.share-main a,
+.shares-page .empty a {
+  color: var(--accent-link);
+}
+.share-result a {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: var(--card);
+  padding: 12px;
+  border-radius: 12px;
+}
+.share-result .mono {
+  display: inline-block;
+  letter-spacing: 2px;
+  color: var(--text);
+  font-size: 16px;
+}
+.share-dialog .primary,
+.visitor-card .primary {
+  min-height: 46px;
+}
+/* Keep the intrinsic size of a long filename out of both grid tracks. */
+.share-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.share-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px 220px;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 20px;
+  animation: scene-in var(--duration-ios) var(--ease-scene);
+}
+.share-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.share-main,
+.share-main > div,
+.share-main strong,
+.share-main small,
+.share-main a {
+  min-width: 0;
+}
+.share-main strong,
+.share-main small,
+.share-main a {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.share-main strong {
+  font-size: 16px;
+}
+.share-main a {
+  font-size: 13px;
+  white-space: pre;
+}
+.share-main a:hover {
+  text-decoration: underline;
+}
+.protected {
+  flex: none;
+  font-size: 12px;
+  background: var(--accent-subtle);
+  border-radius: 99px;
+  color: var(--text);
+  padding: 1px 9px;
+  gap: 4px;
+}
+.share-life {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.share-life b {
+  font-size: 13px;
+  color: var(--quiet);
+}
+.share-life .live {
+  color: var(--success);
+}
+.counters {
+  color: var(--text-2);
+  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-width: 100%;
+}
+.counters span {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.share-actions {
+  justify-content: flex-end;
+  gap: 4px;
+}
+.share-actions button {
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.share-actions .ticket-button {
+  color: var(--accent-link);
+}
+.share-actions .share-more[aria-expanded="true"] {
+  background: var(--accent-subtle);
+  color: var(--accent-link);
+}
+@container (max-width: 760px) {
+  .share-row {
+    grid-template-columns: minmax(0, 1fr) 180px;
+    gap: 10px 16px;
+    padding: 16px 18px 8px;
+  }
+  .share-actions {
+    grid-column: 1/-1;
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+  }
+}
+.visitor {
+  padding: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.visitor-card {
+  width: min(440px, 100%);
+  text-align: left;
+  color: var(--text);
+  animation: slide-up var(--duration-ios) var(--spring-ios);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.visitor-card.wide {
+  width: min(740px, 100%);
+}
+.visitor-card header {
+  font-size: 16px;
+  font-weight: 600;
+  gap: 12px;
+}
+.visitor-card .brand {
+  display: grid;
+  place-items: center;
+}
+.visitor-file {
+  padding: 16px;
+  gap: 14px;
+}
+.visitor-file div {
+  min-width: 0;
+}
+.visitor-file h1 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+  margin-bottom: 4px;
+}
+.visitor-file svg.lucide {
+  width: 30px;
+  height: 30px;
+}
+.visitor-card label {
+  font-weight: 550;
+}
+.visitor-card input {
+  font-size: 16px;
+}
+.visitor-error {
+  text-align: center;
+  justify-items: center;
+  padding: 12px 0;
+}
+.visitor-error svg.lucide {
+  width: 44px;
+  height: 44px;
+  color: var(--accent-link);
+}
+.visitor-error p,
+.visitor-preview p {
+  color: var(--text-2);
+}
+.visitor-preview {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.visitor-preview :is(img, video, audio, iframe) {
+  width: 100%;
+  max-height: 52dvh;
+  display: block;
+  object-fit: contain;
+}
+.visitor-preview iframe {
+  height: 52dvh;
+}
+.visitor-preview pre {
+  background: var(--card);
+  white-space: pre-wrap;
+  max-height: 50dvh;
+  overflow: auto;
+  padding: 16px;
+  font: 14px/1.65 var(--font-mono);
+}
+@media (max-width: 767px) {
+  .share-dialog {
+    margin: auto auto 8px;
+    width: calc(100% - 12px);
+    border-radius: 26px;
+    padding: 12px 18px calc(20px + env(safe-area-inset-bottom));
+    animation-name: slide-up;
+  }
+  .share-dialog::before {
+    content: "";
+    display: block;
+    width: 36px;
+    height: 5px;
+    background: var(--quiet);
+    opacity: 0.35;
+    border-radius: 9px;
+    margin: 0 auto 8px;
+  }
+  .share-dialog .tabs button {
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .switch-line,
+  .share-actions button,
+  .copy-shares button,
+  .code-field button,
+  .inspector-sharing a {
+    min-height: 44px;
+  }
+  .share-dialog input:not([type="checkbox"]) {
+    font-size: 16px;
+  }
+  .share-row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px 16px 8px;
+    gap: 10px;
+  }
+  .share-life {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 12px;
+    align-items: center;
+  }
+  .counters {
+    grid-column: 1/-1;
+  }
+  .share-actions {
+    justify-content: space-between;
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+  }
+  .share-actions button,
+  .copy-shares button {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .visitor .glass-sheet {
+    padding: 20px;
+  }
+  .visitor-card .primary {
+    min-height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-dialog,
+  .share-row,
+  .visitor-card {
+    animation: fade 120ms !important;
+  }
+}
+.visitor-logo {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.site-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.ticket-button,
+.ticket-dialog header,
+.ticket-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.visitor-card .ticket-button {
+  font-size: 14px;
+  padding: 0 12px;
+  min-height: 44px;
+  white-space: nowrap;
+  background: var(--card);
+  border-radius: 99px;
+}
+.ticket-dialog {
+  margin: auto;
+  width: min(444px, calc(100vw - 20px));
+  padding: 10px 18px 18px;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  --tint: light-dark(#ffffffbd, #1a1a20d9);
+  animation: flow var(--duration-ios) var(--spring-ios);
+}
+.ticket-dialog header {
+  justify-content: space-between;
+  margin: 0 -4px 8px 2px;
+}
+.ticket-dialog img {
+  display: block;
+  aspect-ratio: 3/4;
+  width: min(100%, calc(75dvh - 126px));
+  height: auto;
+  margin: 0 auto;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px #0b0d2019;
+}
+.ticket-tools {
+  margin-top: 16px;
+}
+.ticket-tools > * {
+  flex: 1;
+  min-height: 46px;
+}
+.ticket-dialog[data-leaving="true"] {
+  animation: leave 190ms ease forwards;
+}
+@media (max-width: 767px) {
+  .share-actions button {
+    flex: 1;
+    white-space: nowrap;
+    padding: 0 3px;
+    gap: 4px;
+  }
+  .share-actions .ticket-button {
+    color: var(--accent-link);
+  }
+  .ticket-dialog {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+  .copy-shares button {
+    flex: auto;
+  }
+}
+@media (max-width: 380px) {
+  .share-actions button {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticket-dialog {
+    animation: fade 120ms !important;
+  }
+}
+.folder-share {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--accent-link);
+  margin-left: auto;
+}
+.asset.tile .folder-share {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+}
+.member-picker > div,
+.visitor-members {
+  max-height: 28dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.member-picker label,
+.visitor-members article {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  min-height: 46px;
+  font-size: 14px;
+}
+.member-picker label span,
+.visitor-members article div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.member-picker label input[type="checkbox"] {
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--accent-link);
+}
+.member-picker small,
+.visitor-members small {
+  color: var(--text-2);
+  font-size: 13px;
+  display: block;
+}
+.visitor-members {
+  max-height: 48dvh;
+}
+.visitor-members article {
+  padding-block: 6px;
+}
+.visitor-members article a {
+  color: var(--accent-link);
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.visitor-preview .secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-bottom: 10px;
+  color: var(--accent-link);
+}

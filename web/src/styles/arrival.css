@@ -1,0 +1,176 @@
+/* One scale origin at the login thumb. Only the expanding ring is colourful. */
+@property --reach {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.arrival {
+  --sweep: 1290ms;
+  --curve: cubic-bezier(0.32, 0.02, 0.27, 0.96);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 90;
+}
+.arrival-veil {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 25% -30%, light-dark(#e3e6ee, #24252d), transparent 65%), var(--bg);
+  mask-image: radial-gradient(
+    circle at var(--cx) var(--cy),
+    transparent max(0px, calc(var(--reach) - 32px)),
+    #000 var(--reach)
+  );
+  animation: unveil var(--sweep) 220ms var(--curve) forwards;
+}
+.arrival-wave,
+.arrival-echo,
+.arrival-flare {
+  position: absolute;
+  width: 560px;
+  height: 560px;
+  left: calc(var(--cx) - 280px);
+  top: calc(var(--cy) - 280px);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.arrival-wave,
+.arrival-echo {
+  animation: spread var(--sweep) 220ms var(--curve) both;
+}
+.arrival-wave::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 40deg, #43ccff, #8752ff, #ffb2bd, #acf4ff, #007dff, #43ccff);
+  mask-image: radial-gradient(
+    closest-side,
+    transparent 56%,
+    #0004 71%,
+    #0008 78%,
+    #0002 86%,
+    transparent 97%
+  );
+}
+.arrival img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  animation: turn-wave var(--sweep) 220ms ease-out both;
+}
+.arrival-echo {
+  animation-delay: 385ms;
+}
+.arrival-echo img {
+  animation-delay: 385ms;
+  animation-direction: reverse;
+  opacity: 0.68;
+}
+.arrival-flare {
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    white 0%,
+    #b5faffd9 14%,
+    #92acff78 42%,
+    #dc94ff24 62%,
+    transparent
+  );
+  animation: flare 670ms 140ms var(--curve) both;
+}
+.arrival span {
+  position: absolute;
+  left: var(--cx);
+  top: var(--cy);
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  color: white;
+  background: linear-gradient(135deg, #61d5ff, #2266fb 58%, #8249ff);
+  box-shadow:
+    inset 0 2px 3px #fff9,
+    0 0 25px #4b95ff78;
+  animation: arrived 530ms var(--spring-ios) forwards;
+}
+.arrival span svg.lucide {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2.5;
+}
+@keyframes arrived {
+  0% {
+    scale: 0.9;
+    opacity: 0.55;
+  }
+  32% {
+    scale: 1.12;
+    opacity: 1;
+  }
+  60% {
+    scale: 1;
+    opacity: 1;
+  }
+  100% {
+    scale: 1.65;
+    opacity: 0;
+  }
+}
+@keyframes unveil {
+  0% {
+    --reach: 20px;
+  }
+  74% {
+    opacity: 1;
+  }
+  100% {
+    --reach: var(--extent);
+    opacity: 0;
+  }
+}
+@keyframes spread {
+  0% {
+    transform: scale(0.11);
+    opacity: 0;
+  }
+  7% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(var(--expand));
+    opacity: 0;
+  }
+}
+@keyframes turn-wave {
+  from {
+    transform: rotate(-34deg);
+  }
+  to {
+    transform: rotate(38deg);
+  }
+}
+@keyframes flare {
+  0% {
+    transform: scale(0.05);
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce) {
+  .arrival {
+    display: none;
+  }
+}

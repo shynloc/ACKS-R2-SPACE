@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 560" fill="none">
+  <defs>
+    <linearGradient id="arc" x2="84%" y2="93%">
+      <stop stop-color="#fff"/><stop offset=".21" stop-color="#7dddfa"/>
+      <stop offset=".39" stop-color="#274be0"/><stop offset=".53" stop-color="#fff"/>
+      <stop offset=".72" stop-color="#ffa462"/><stop offset=".84" stop-color="#ddbeff"/>
+      <stop offset="1" stop-color="#83e7ff"/>
+    </linearGradient>
+    <radialGradient id="rise">
+      <stop offset=".64" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".8" stop-color="#fff" stop-opacity=".46"/>
+      <stop offset=".85" stop-color="#83cfff" stop-opacity=".08"/>
+      <stop offset=".9" stop-color="#ffd3b0" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="280" cy="280" r="278" fill="url(#rise)"/>
+  <g stroke="url(#arc)" stroke-linecap="round">
+    <circle cx="280" cy="280" r="231" stroke-width="11" opacity=".36"/>
+    <circle cx="280" cy="280" r="236" stroke-width="3"/>
+    <circle cx="280" cy="280" r="215" stroke-width="2" opacity=".73"/>
+    <circle cx="280" cy="280" r="247" stroke-width="2" stroke-dasharray="177 67 10 85 31 220"/>
+  </g>
+  <circle cx="280" cy="280" r="227" stroke="#fff" stroke-width="3" stroke-dasharray="93 119 215 61 8 238" opacity=".88"/>
+</svg>

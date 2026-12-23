@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="52" viewBox="0 0 256 52" role="img" aria-label="部署到 Cloudflare">
+<rect width="256" height="52" rx="26" fill="#ff701a"/>
+<text x="116.0" y="32" text-anchor="middle" fill="#121316" font-size="19" font-family="Arial,PingFang SC,Microsoft YaHei,sans-serif" font-weight="700">部署到 Cloudflare</text>
+<path d="M217 26h17m-7 -7 7 7-7 7" fill="none" stroke="#121316" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

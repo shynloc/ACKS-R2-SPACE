@@ -1,0 +1,4 @@
+# Empty means locked. Only the operator may set these secrets.
+ADMIN_USERNAME=
+ADMIN_PASSWORD=
+SESSION_SECRET=

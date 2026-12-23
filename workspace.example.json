@@ -1,0 +1,13 @@
+{
+  "worker":"my-workspace",
+  "bucket":"my-workspace-objects",
+  "database":"my-workspace-db",
+  "customDomain":false,
+  "instance":{
+    "publicBaseUrl":"https://my-workspace.your-subdomain.workers.dev",
+    "previewBaseUrl":"",
+    "filesPrefix":"files/",
+    "mediaPrefix":"media/",
+    "systemPrefix":"_system/"
+  }
+}

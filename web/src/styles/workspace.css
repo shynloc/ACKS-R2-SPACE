@@ -1,0 +1,276 @@
+/* Each page uses the workspace glass material and keeps its own actions. */
+.bin {
+  max-width: 900px;
+  margin: auto;
+  padding: 14px 22px;
+  border-radius: 26px;
+}
+.bin :is(header, article, button),
+.m8-paging,
+.tag-links,
+.check-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bin header,
+.m8-paging {
+  justify-content: space-between;
+}
+.bin h2 {
+  font-size: 19px;
+  font-weight: 650;
+}
+.bin :is(p, small),
+.check-line span,
+.share-summary span {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.55;
+  font-weight: 450;
+}
+.bin p {
+  margin: 2px 0 18px;
+}
+.bin h2 small {
+  padding-inline-start: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.bin article {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+  gap: 14px;
+}
+.bin article > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bin article small {
+  display: block;
+  margin-top: 4px;
+}
+.bin article > svg {
+  color: var(--accent-link);
+}
+.bin article button,
+.m8-paging button,
+.tag-filter,
+.tag-links a {
+  color: var(--accent-link);
+  padding: 8px 12px;
+  min-height: 40px;
+  font-size: 14px;
+  border-radius: 20px;
+}
+.bin article button:hover,
+.m8-paging button:hover,
+.tag-links a {
+  background: var(--accent-subtle);
+}
+.bin .danger,
+.bin [role="alert"] {
+  color: var(--danger);
+}
+.m8-paging {
+  max-width: 340px;
+  padding: 3px 6px;
+  margin: 20px auto;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.m8-paging button:disabled {
+  opacity: 0.42;
+}
+.tag-links {
+  flex-wrap: wrap;
+  margin: 10px 0;
+  gap: 6px;
+}
+.tag-links a,
+.tag-filter {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.tag-filter {
+  margin-bottom: 12px;
+}
+.share-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+  padding: 10px 16px 10px 10px;
+  border-radius: 24px;
+}
+.share-toolbar .tools {
+  margin: 0;
+  gap: 12px;
+}
+.share-toolbar .tools small {
+  flex: none;
+  color: var(--text-2);
+}
+.share-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+.share-summary > div {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.share-summary strong {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.share-summary div:first-child strong {
+  color: var(--accent-link);
+}
+.share-summary select {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  padding: 8px 12px;
+  border-radius: 22px;
+  cursor: pointer;
+  font-size: 14px;
+}
+@container (max-width: 780px) {
+  .share-toolbar {
+    padding: 12px 16px;
+  }
+  .share-toolbar .tools,
+  .share-summary {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .share-toolbar .tools .tabs {
+    max-width: 250px;
+  }
+}
+.connect-guide {
+  margin-top: 16px;
+}
+.connect .connect-guide .tabs {
+  display: flex;
+  width: 100%;
+  padding: 4px;
+  margin-bottom: 15px;
+}
+.connect .connect-guide .tabs button {
+  background: none;
+  width: auto;
+  min-width: 0;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 4px;
+  justify-content: center;
+  text-align: center;
+  color: inherit;
+  font-weight: 550;
+  font-size: 14px;
+  white-space: nowrap;
+  user-select: none;
+}
+.connect .endpoint .command {
+  background: #111315;
+  color: #fff;
+  line-height: 1.6;
+  padding: 16px 18px;
+  gap: 18px;
+  margin: 10px 0;
+  font-weight: 450;
+}
+.command code {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.command svg {
+  color: var(--orange);
+}
+.connect .endpoint .check-line button {
+  width: fit-content;
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 13px;
+  margin: 0;
+}
+.check-line {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.connect .endpoint summary {
+  color: var(--accent-link);
+  font-weight: 500;
+}
+.connect .endpoint details {
+  margin: 6px 0;
+}
+@media (max-width: 767px) {
+  .bin {
+    padding: 12px 16px;
+  }
+  .bin article {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    padding: 14px 0 6px;
+  }
+  .bin article > svg {
+    display: none;
+  }
+  .bin article > div {
+    grid-column: 1/-1;
+  }
+  .bin article button {
+    justify-content: center;
+  }
+  .share-toolbar {
+    padding: 10px 12px 12px;
+  }
+  .share-toolbar .tools {
+    gap: 6px;
+  }
+  .share-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .share-summary > div {
+    display: grid;
+    gap: 2px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .share-summary select {
+    grid-column: 1/-1;
+    margin-top: 4px;
+  }
+  .connect .connect-guide .tabs button {
+    font-size: 12px;
+    padding: 0 1px;
+    white-space: normal;
+    line-height: 1.1;
+  }
+  .connect .endpoint .command {
+    font-size: 13px;
+    padding: 12px;
+  }
+}
+
+.inspector .manage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.inspector .manage button {
+  min-height: 42px;
+  white-space: normal;
+}
