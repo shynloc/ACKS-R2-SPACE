@@ -1,44 +1,27 @@
-import { issuePreview, htmlEnabled } from "./preview";
+import {
+  type Row,
+  select,
+  missing,
+  status,
+  lookup,
+  resolvePath,
+  active,
+  mac,
+  sharedMembers,
+  htmlTarget,
+} from "./shareAccess";
+import { sharePreview, htmlEnabled } from "./preview";
 import type { SiteBrand } from "../../shared/src/setup";
-import { encodeSharePath, decodeSharePath } from "../../shared/src/sharePath";
+import { encodeSharePath } from "../../shared/src/sharePath";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
-import type { Share, SharedFile, ShareStatus } from "../../shared/src/shares";
+import type { Share, SharedFile } from "../../shared/src/shares";
 import { Storage, StorageError, now } from "./storage/core";
 import { serve, previewType } from "./storage/serve";
 
 type Bindings = { Bindings: Env; Variables: { brand: SiteBrand } };
-type Row = {
-  id: string;
-  kind: "file" | "folder";
-  member_id?: string;
-  object_key: string;
-  password_hash: string | null;
-  expires_at: number | null;
-  status: string;
-  access_count: number;
-  download_count: number;
-  allow_download: number;
-  note: string;
-  unlock_version: string;
-  created_at: number;
-  updated_at: number;
-  name: string;
-  size: number;
-  content_type: string | null;
-  etag: string;
-};
-// M3 permitted duplicate links. Only the newest M3 record per key is authoritative,
-// even when expired/revoked. Never fall back to a previous, less restrictive policy.
-const select = `SELECT s.*,x.allow_download,x.download_count,x.note,x.unlock_version,
- o.name, CASE WHEN s.kind='folder' THEN (SELECT coalesce(sum(f.size),0) FROM share_members m JOIN objects f ON f.key=m.object_key WHERE m.share_id=s.id) ELSE o.size END AS size,o.content_type,o.etag FROM shares s JOIN share_options x ON x.share_id=s.id
- JOIN objects o ON o.key=s.object_key WHERE o.category='files' AND ((s.kind='file' AND o.is_folder=0) OR (s.kind='folder' AND o.is_folder=1 AND s.prefix=s.object_key))
- AND s.rowid=(SELECT latest.rowid FROM shares latest JOIN share_options opt ON opt.share_id=latest.id
- WHERE latest.kind=s.kind AND latest.object_key=s.object_key
- ORDER BY latest.created_at DESC,latest.rowid DESC LIMIT 1)`;
-const missing = () => new StorageError(404, "share_not_found", "分享链接不存在或已删除。");
 const token = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) => n.toString(16).padStart(2, "0")).join("");
 const password = z.string().min(1).max(128);
@@ -65,10 +48,6 @@ function expiry(data: z.infer<typeof fields>, fallback: number | null) {
     return now() + 86400 * data.expiresInDays;
   }
   return data.expiresAt === undefined ? fallback : data.expiresAt;
-}
-function status(row: Row): ShareStatus {
-  if (row.status !== "active") return "revoked";
-  return row.expires_at !== null && row.expires_at <= now() ? "expired" : "active";
 }
 function safeFile(row: Row): SharedFile {
   const contentType =
@@ -99,62 +78,6 @@ function admin(env: Env, row: Row): Share {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
-}
-const legacyId = /^[0-9a-f]{48}$/;
-async function lookup(env: Env, id: string) {
-  if (!legacyId.test(id)) throw missing();
-  const row = await env.DB.prepare(select + " AND s.id=?")
-    .bind(id)
-    .first<Row>();
-  if (!row?.object_key.startsWith(env.FILES_PREFIX)) throw missing();
-  return row;
-}
-async function resolvePath(env: Env, encoded: string) {
-  const relative = decodeSharePath(encoded);
-  if (!relative) return null;
-  // Prefer an actual filename. A bare old token still works when no such path is shared.
-  const row = await env.DB.prepare(select + " AND s.object_key=?")
-    .bind(env.FILES_PREFIX + relative + (encoded.endsWith("/") ? "/" : ""))
-    .first<Row>();
-  if (row || encoded.endsWith("/") || !legacyId.test(relative)) return row;
-  const legacy = await env.DB.prepare(select + " AND s.id=?")
-    .bind(relative)
-    .first<Row>();
-  return legacy?.object_key.startsWith(env.FILES_PREFIX) ? legacy : null;
-}
-function active(row: Row | null) {
-  if (!row) throw missing();
-  if (status(row) === "revoked") throw new StorageError(410, "share_revoked", "分享已被撤销。");
-  if (status(row) === "expired") throw new StorageError(410, "share_expired", "分享已过期。");
-  return row;
-}
-
-const encoder = new TextEncoder();
-// Domain-separated HMACs. The random ID salts each password. Verification uses
-// Web Crypto rather than string equality. No password or cookie is stored in cleartext.
-async function mac(env: Env, parts: string[], signature?: string) {
-  if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32)
-    throw new StorageError(503, "unavailable", "服务暂不可用。");
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(env.SESSION_SECRET),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign", "verify"],
-  );
-  const data = encoder.encode(JSON.stringify(["share-v1", ...parts]));
-  if (signature !== undefined) {
-    if (!/^[a-f0-9]{64}$/.test(signature)) return false;
-    return crypto.subtle.verify(
-      "HMAC",
-      key,
-      Uint8Array.from(signature.match(/../g)!, (n) => parseInt(n, 16)),
-      data,
-    );
-  }
-  return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", key, data)), (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
 }
 const apiPrefix = "/api/public/shares/";
 const cookieName = (id: string) => "share_access_" + id;
@@ -351,6 +274,17 @@ shares.delete("/api/shares/:id", async (c) => {
 shares.get("/s/*", async (c) => {
   const url = new URL(c.req.url);
   const row = await resolvePath(c.env, url.pathname.slice(3));
+  if (
+    row &&
+    status(row) === "active" &&
+    !row.password_hash &&
+    url.searchParams.get("info") !== "1" &&
+    c.env.HTML_PREVIEW_ENABLED === "true"
+  ) {
+    const target = await htmlTarget(c.env, row, url.searchParams.get("entry"));
+    if (target && htmlEnabled(c.env, target.object_key))
+      return c.redirect(await sharePreview(c.env, target), 303);
+  }
   if (!c.env.ASSETS) return c.notFound();
   const asset = await c.env.ASSETS.fetch(new Request(new URL("/", url), { method: c.req.method }));
   // Keep the visitor UI for missing files but send a real HTTP 404 for stale paths.
@@ -399,15 +333,8 @@ shares.get("/api/public/shares/*", async (c) => {
     const row = active(exact);
     const allowed = await unlocked(c, row);
     if (row.kind === "folder" && allowed) {
-      const members = await c.env.DB.prepare(
-        `SELECT m.id AS member_id,o.key AS object_key,o.name,o.content_type,o.etag,o.size
-        FROM share_members m JOIN objects o ON o.key=m.object_key
-        WHERE m.share_id=? AND o.parent_prefix=? AND o.category='files' AND o.is_folder=0 ORDER BY o.name`,
-      )
-        .bind(row.id, row.object_key)
-        .all<Pick<Row, "member_id" | "object_key" | "name" | "content_type" | "etag" | "size">>();
-      const files = members.results.map((m) => ({ ...row, ...m, kind: "file" as const }));
       const entry = c.req.query("entry");
+      const files = await sharedMembers(c.env, row, entry);
       if (entry !== undefined) {
         const file = files.find((item) => item.member_id === entry);
         if (!file) throw missing();
@@ -442,8 +369,8 @@ shares.get("/api/public/shares/*", async (c) => {
 });
 
 async function shareContent(c: Context<Bindings>, row: Row) {
-  if (c.req.query("preview") === "html")
-    return c.redirect(await issuePreview(c.env, row.object_key, row), 303);
+  if (c.req.query("preview") === "html" && c.req.query("download") !== "1")
+    return c.redirect(await sharePreview(c.env, row), 303);
   const download = c.req.query("download") === "1" || !safeFile(row).canPreview;
   if (download && !row.allow_download) throw new StorageError(403, "download_disabled", "分享者未开放下载。");
   const s = new Storage(c.env);

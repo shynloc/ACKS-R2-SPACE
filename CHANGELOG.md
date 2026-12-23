@@ -2,6 +2,8 @@
 
 ## 未发布 · Unreleased
 
+- 实例设置可自定义分享卡头图，支持上传或从图床选图并裁剪构图。Custom share card headers from uploads or Media, with crop and positioning.
+- 启用独立预览后，HTML 分享链接直接在预览域的同名短路径打开网页；主站链接加 `?info=1` 查看详情与下载。With isolated preview enabled, HTML share links open the page directly on a clean preview-host path; add `?info=1` on the workspace link for details and downloads.
 - 新增中英文图文指南、客户端目录、架构图和三段操作演示。New illustrated guides, client catalog, architecture and three interface demos.
 - 发行版原创部分采用 MITNC-1.0。Original material uses the source-available MITNC-1.0 license.
 - 分享列表限制超长文件名和链接宽度，常用操作保留在行内。Long share names and URLs stay inside their column. Secondary actions are grouped under More.

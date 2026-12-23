@@ -1107,6 +1107,79 @@ it("keeps HTML on a separate host and consumes an administrator preview only onc
   await request("/api/logout", { method: "POST" });
   expect((await mf.dispatchFetch(logout)).status).toBe(404);
 });
+it("renders only live shared HTML on a clean isolated path and retains info and legacy links", async () => {
+  await api("settings", { ...config, previewBaseUrl });
+  await api("objects/folder", { key: "files/课程 /" }, 201);
+  const key = "files/课程 /样例 100% #+?.HTM",
+    body = "<style>body{color:black}</style><p>课程</p>";
+  await put(key, body, "text/html");
+  const share = await createLink(key, { allowDownload: false });
+  const path = new URL(share.url).pathname;
+  const url = previewBaseUrl + path;
+  const read = (href = url) => mf.dispatchFetch(href, { redirect: "manual" });
+  for (const p of [path, "/s/" + share.id]) {
+    const r = await guest(p);
+    expect(r.status).toBe(303);
+    expect(r.headers.get("location")).toBe(url);
+    expect(r.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(r.headers.get("cache-control")).toContain("no-store");
+    expect(await (await guest(p + "?info=1")).text()).toBe("/");
+    const html = await read(previewBaseUrl + p);
+    expect(await html.text()).toBe(body);
+    expect(html.headers.get("content-type")).toContain("text/html");
+    const csp = html.headers.get("content-security-policy")!;
+    for (const clause of [
+      "sandbox;",
+      "default-src 'none'",
+      "style-src 'unsafe-inline'",
+      "img-src data:",
+      "font-src data:",
+      "frame-ancestors 'none'",
+    ])
+      expect(csp).toContain(clause);
+    expect(csp).not.toContain("allow-scripts");
+    for (const [header, value] of Object.entries({
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+      "x-robots-tag": "noindex",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY",
+      "cross-origin-opener-policy": "same-origin",
+      "cross-origin-resource-policy": "same-origin",
+    }))
+      expect(html.headers.get(header)).toContain(value);
+  }
+  expect((await guest("/api/public/shares/" + share.id + "/content?download=1")).status).toBe(403);
+  expect(await (await read()).text()).toBe(body);
+  expect((await read(url + "?entry=bad")).status).toBe(404);
+  await edit(share.id, { expiresAt: 1 });
+  expect((await read()).status).toBe(404);
+  await edit(share.id, { expiresAt: null, status: "revoked" });
+  expect((await read()).status).toBe(404);
+  await edit(share.id, { status: "active" });
+  await api("settings", config);
+  expect((await read()).status).toBe(404);
+  expect((await guest(path)).status).toBe(200);
+  await api("settings", { ...config, previewBaseUrl });
+  await put("files/plain.txt");
+  await createLink("files/plain.txt");
+  expect((await guest("/s/plain.txt")).status).toBe(200);
+  for (const route of [
+    "/s/plain.txt",
+    "/assets/index.js",
+    "/api/settings",
+    "/api/public/shares/plain.txt",
+    "/files/plain.txt",
+    "/admin/login",
+    "/media/logo.png",
+  ])
+    expect((await read(previewBaseUrl + route)).status).toBe(404);
+  await bucket.put(key, "changed outside app");
+  expect((await read()).status).toBe(404);
+  await api("objects/delete", { keys: [key], confirm: true });
+  expect((await read()).status).toBe(404);
+  await api("settings", config);
+});
 it("requires the share password before preview and invalidates tickets when access changes", async () => {
   await api("settings", { ...config, previewBaseUrl });
   const key = "files/page.html";
@@ -1122,7 +1195,33 @@ it("requires the share password before preview and invalidates tickets when acce
     return r.headers.get("location")!;
   };
   expect((await guest(path + "/content?download=1", { headers })).status).toBe(403);
-  expect((await mf.dispatchFetch(await ticket())).status).toBe(200);
+  const clean = previewBaseUrl + "/s/page.html";
+  const visit = (url = clean, cookie = "") =>
+    mf.dispatchFetch(url, { redirect: "manual", headers: { cookie } });
+  expect((await guest("/s/page.html")).status).toBe(200);
+  expect((await visit()).headers.get("location")).toBe(origin + "/s/page.html");
+  const once = await ticket();
+  expect(once).toMatch(/\/s\/page.html\?grant=[a-f0-9]{32}$/);
+  const redeem = await visit(once);
+  expect(redeem.status).toBe(303);
+  expect(redeem.headers.get("location")).toBe(clean);
+  const set = redeem.headers.get("set-cookie")!;
+  for (const field of ["__Host-preview_", "HttpOnly", "Secure", "SameSite=Lax", "Path=/"])
+    expect(set).toContain(field);
+  expect(set).not.toContain("Domain");
+  const access = set.split(";")[0];
+  expect((await visit(once)).status).toBe(404);
+  expect((await guest(preview + "&download=1", { headers })).status).toBe(403);
+  const stale = await ticket();
+  await db.prepare("UPDATE preview_grants SET expires_at=0").run();
+  expect((await visit(stale)).status).toBe(404);
+  expect((await visit(clean, headers.cookie)).status).toBe(303);
+  for (let i = 0; i < 2; i++) expect(await (await visit(clean, access)).text()).toBe("<p>Hello</p>");
+  const pending = await ticket();
+  await edit(share.id, { password: "new" });
+  expect((await visit(pending)).status).toBe(404);
+  expect((await visit(clean, access)).status).toBe(303);
+  headers.cookie = (await verify(path, "new")).headers.get("set-cookie")!.split(";")[0];
   const link = await ticket();
   await edit(share.id, { status: "revoked" });
   expect((await mf.dispatchFetch(link)).status).toBe(404);
@@ -1200,7 +1299,7 @@ it("shares only explicitly selected folder members, never replacements or new ar
   await api("objects/folder", { key: "files/new/" }, 201);
   expect((await guest(next, { headers })).status).toBe(404);
 });
-it("revoking a folder also stops preview tickets and access to individual documents", async () => {
+it("revoking a folder also stops clean previews and access to individual documents", async () => {
   await api("settings", { ...config, previewBaseUrl });
   const key = "files/collection/";
   await api("objects/folder", { key }, 201);
@@ -1211,6 +1310,12 @@ it("revoking a folder also stops preview tickets and access to individual docume
   const url = path + "?entry=" + info.members[0].entry;
   const preview = await guest(url + "&preview=html");
   expect(preview.status).toBe(303);
+  const clean = previewBaseUrl + "/s/collection/?entry=" + info.members[0].entry;
+  expect(preview.headers.get("location")).toBe(clean);
+  expect((await guest(new URL(clean).pathname + new URL(clean).search)).headers.get("location")).toBe(clean);
+  expect(await (await mf.dispatchFetch(clean)).text()).toBe("<b>Document</b>");
+  expect((await mf.dispatchFetch(clean + "0")).status).toBe(404);
+  expect((await mf.dispatchFetch(previewBaseUrl + "/s/collection/test.html")).status).toBe(404);
   expect((await guest(url + "&download=1")).status).toBe(200);
   await edit(share.id, { status: "revoked" });
   expect((await guest(url)).status).toBe(410);
@@ -1691,3 +1796,103 @@ it("sorts and filters before paging 10,000 siblings and supports exact tag edits
   expect((await api(page + "&tag=AA")).items).toHaveLength(0);
   await api(page + "&sort=unsafe", undefined, 400);
 }, 30000);
+
+// A solid black 1984 x 842 canvas JPEG. Collapse the repeated zero scan data.
+const cropBytes = Buffer.concat([
+  Buffer.from(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCANKB8ADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIyA",
+    "base64",
+  ),
+  Buffer.alloc(9857),
+  Buffer.from([127, 255, 217]),
+]);
+const headerPath = "/api/ticket-header";
+function headerUpload(body: BodyInit, query = "", mime = "image/jpeg") {
+  return request(headerPath + query, { method: "PUT", body, headers: { "Content-Type": mime } });
+}
+it("stores only the header crop and allows public reads but only same-origin admin changes", async () => {
+  expect((await guest(headerPath)).status).toBe(204);
+  expect((await guest(headerPath, { method: "PUT", headers: { origin }, body: cropBytes })).status).toBe(401);
+  expect((await headerUpload(cropBytes)).status).toBe(200);
+  expect((await guest(headerPath, { method: "DELETE", headers: { origin } })).status).toBe(401);
+  expect(
+    (await request(headerPath, { method: "DELETE", headers: { origin: "https://elsewhere.example.net" } }))
+      .status,
+  ).toBe(403);
+  expect((await request("/_system/brand/ticket.jpg")).status).toBe(404);
+  const res = await guest(headerPath);
+  expect(res.headers.get("content-type")).toBe("image/jpeg");
+  expect(res.headers.get("cache-control")).toContain("no-store");
+  expect(Buffer.from(await res.arrayBuffer())).toEqual(cropBytes);
+  await api("settings", { ...config, siteName: "Field notes" });
+  await put("files/header-test.txt");
+  await createLink("files/header-test.txt");
+  const meta = await (await guest("/api/public/shares/header-test.txt?meta=1")).json();
+  expect(meta.brand).toEqual({ siteName: "Field notes" });
+  expect(JSON.stringify(meta).length).toBeLessThan(1024);
+  expect((await guest(headerPath)).status).toBe(200);
+  expect((await request(headerPath, { method: "DELETE" })).status).toBe(200);
+  expect((await guest(headerPath)).status).toBe(204);
+  expect(await bucket.head("_system/brand/ticket.jpg")).toBeNull();
+  await api("settings", config);
+});
+it("rejects oversized, invalid or incorrectly sized header images without replacing the last crop", async () => {
+  expect((await headerUpload(cropBytes)).status).toBe(200);
+  const wrong = Buffer.from(cropBytes);
+  wrong[wrong.indexOf(Buffer.from([255, 192])) + 8] = 0;
+  for (const bytes of ["<svg/>", cropBytes.subarray(0, -10), wrong])
+    expect((await headerUpload(bytes)).status).toBe(400);
+  expect((await headerUpload(cropBytes, "", "image/png")).status).toBe(400);
+  expect((await headerUpload(new Uint8Array(768 * 1024 + 1))).status).toBe(413);
+  expect(Buffer.from(await (await guest(headerPath)).arrayBuffer())).toEqual(cropBytes);
+});
+it("falls back when a library source disappears or changes, including R2-only removal", async () => {
+  const item = await put("media/星 海.jpg", "source", "image/jpeg");
+  const params = "?" + new URLSearchParams({ source: item.key, etag: item.etag! });
+  expect((await headerUpload(cropBytes, params + "bad")).status).toBe(409);
+  expect((await headerUpload(cropBytes, params)).status).toBe(200);
+  expect((await guest(headerPath)).status).toBe(200);
+  await put(item.key, "new", "image/jpeg");
+  expect((await guest(headerPath)).status).toBe(204);
+  await put(item.key, "source", "image/jpeg");
+  await api("objects/delete", { keys: [item.key], confirm: true });
+  expect((await guest(headerPath)).status).toBe(204);
+  expect((await headerUpload(cropBytes, params)).status).toBe(409);
+  await put(item.key, "source", "image/jpeg");
+  await bucket.delete(item.key);
+  expect((await guest(headerPath)).status).toBe(204);
+});
+
+it("binds a protected folder preview to its selected member and rotates it after edits", async () => {
+  await api("settings", { ...config, previewBaseUrl });
+  const key = "files/class/";
+  await api("objects/folder", { key }, 201);
+  const a = await put(key + "a.html", "A", "text/html"),
+    b = await put(key + "b.html", "B", "text/html");
+  const members = [a, b].map(({ key, etag }) => ({ key, etag }));
+  const share = await createLink(key, { password: "code", members });
+  const path = "/api/public/shares/class/";
+  const res = await guest(path + "verify?folder=1", {
+    method: "POST",
+    headers: { origin },
+    body: JSON.stringify({ password: "code" }),
+  });
+  const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0] };
+  const { members: files } = (await (await guest(path, { headers })).json()) as {
+    members: { entry: string }[];
+  };
+  const location = async () =>
+    (await guest(path + "?entry=" + files[0].entry + "&preview=html", { headers })).headers.get("location")!;
+  const open = (href: string, cookie = "") =>
+    mf.dispatchFetch(href, { headers: { cookie }, redirect: "manual" });
+  expect((await open((await location()).replace(files[0].entry, files[1].entry))).status).toBe(404);
+  const claim = await open(await location());
+  const clean = claim.headers.get("location")!;
+  expect(clean).toBe(previewBaseUrl + "/s/class/?entry=" + files[0].entry);
+  const access = claim.headers.get("set-cookie")!.split(";")[0];
+  expect(await (await open(clean, access)).text()).toBe("A");
+  expect((await open(clean)).headers.get("location")).toBe(origin + "/s/class/?entry=" + files[0].entry);
+  await edit(share.id, { members: [members[1]] });
+  expect((await open(clean, access)).status).toBe(404);
+  await api("settings", config);
+});

@@ -1,3 +1,4 @@
+import { cropFrame, home, transformCrop } from "../web/src/lib/ticketCrop";
 import { describe, it, expect } from "vitest";
 import { formatMark, ticketURL } from "../web/src/lib/ticket";
 import { instanceSchema } from "../shared/src/setup";
@@ -39,4 +40,29 @@ describe("file tickets", () => {
       expect(instanceSchema.safeParse({ ...instance, siteLogo }).success).toBe(false);
     expect(instanceSchema.safeParse({ ...instance, siteName: "x".repeat(41) }).success).toBe(false);
   });
+});
+
+it("clamps crop scale and translation without exposing any edge", () => {
+  for (const size of [
+    { width: 200, height: 1600 },
+    { width: 3200, height: 200 },
+    { width: 992, height: 421 },
+  ]) {
+    for (const zoom of [-1, 1, 1.7, 6, 10])
+      for (const x of [-1e5, 0, 1e5])
+        for (const y of [-1e5, 0, 1e5]) {
+          const frame = cropFrame(size, { zoom, x, y });
+          expect(frame.crop.zoom).toBe(Math.min(6, Math.max(1, zoom)));
+          expect(frame.left).toBeLessThanOrEqual(0);
+          expect(frame.top).toBeLessThanOrEqual(0);
+          expect(frame.left + frame.width).toBeGreaterThanOrEqual(992 - 1e-8);
+          expect(frame.top + frame.height).toBeGreaterThanOrEqual(421 - 1e-8);
+        }
+  }
+});
+it("anchors zoom at the cursor and tracks pinch centre movement", () => {
+  const size = { width: 992, height: 421 };
+  const point = { x: 100, y: -25 };
+  expect(transformCrop(size, home, 2, point)).toEqual({ zoom: 2, x: -100, y: 25 });
+  expect(transformCrop(size, home, 2, point, { x: 120, y: 0 })).toEqual({ zoom: 2, x: -80, y: 50 });
 });

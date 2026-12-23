@@ -3,7 +3,7 @@ import { tr } from "../i18n";
 import { APP_DISPLAY_NAME } from "@shared";
 import { prepareLogo } from "../lib/brand";
 import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Database,
   HardDrive,
@@ -24,6 +24,9 @@ import {
 } from "@shared";
 import { api, post, errorText } from "../lib/storage";
 
+const TicketHeader = lazy(() =>
+  import("../components/TicketHeader").then((m) => ({ default: m.TicketHeader })),
+);
 const fields: [keyof InstanceConfig, string][] = [
   ["publicBaseUrl", tr("工作台地址", "Workspace URL")],
   ["previewBaseUrl", tr("独立预览地址（可选）", "Isolated preview URL (optional)")],
@@ -365,6 +368,11 @@ export function Settings({ embedded = false }: { embedded?: boolean } = {}) {
                 )}
               </small>
             </fieldset>
+            {ready && (
+              <Suspense>
+                <TicketHeader root={state.config.mediaPrefix} disabled={busy} />
+              </Suspense>
+            )}
             <div className="actions">
               <button className="secondary" type="button" disabled={busy} onClick={() => void check(false)}>
                 <RefreshCw />

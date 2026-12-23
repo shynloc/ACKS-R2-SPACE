@@ -87,3 +87,8 @@ export type SettingsState = {
   deploymentImports?: string;
   previewEnabled?: boolean;
 };
+
+// A fixed-size, flattened crop. No source pixels in instance settings or visitor metadata.
+export const TICKET_WIDTH = 992;
+export const TICKET_HEIGHT = 421;
+export const TICKET_MAX_BYTES = 768 * 1024;

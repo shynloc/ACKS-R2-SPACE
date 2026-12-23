@@ -213,3 +213,211 @@
   min-height: 44px;
   border-radius: 12px;
 }
+
+/* The preview and pointer coordinates share the same unpadded aspect ratio. */
+.header-design {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+.header-design canvas,
+.crop-frame canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 992/421;
+  border-radius: 14px;
+}
+.header-options,
+.header-feedback,
+.header-dialog header,
+.header-dialog footer,
+.header-album,
+.crop-scale,
+.crop-reset {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.header-options .secondary {
+  flex: 1;
+  white-space: nowrap;
+  padding: 0 10px;
+}
+.header-design small {
+  display: block;
+  color: var(--quiet);
+}
+.header-feedback {
+  justify-content: space-between;
+  color: var(--success);
+  font-size: 13px;
+}
+.header-feedback button,
+.crop-reset {
+  color: var(--accent-link);
+  min-height: 44px;
+  font-weight: 550;
+}
+.header-feedback svg.lucide,
+.crop-reset svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.header-dialog {
+  --tint: light-dark(#ffffffe0, #1a1a20e6);
+  margin: auto;
+  width: min(680px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 14px 24px 22px;
+  overflow: auto;
+  animation: flow var(--duration-ios) var(--spring-ios);
+}
+.header-dialog fieldset {
+  min-width: 0;
+}
+.header-dialog header,
+.header-dialog footer {
+  justify-content: space-between;
+}
+.header-dialog h2 {
+  font-size: 18px;
+  font-weight: 650;
+}
+.header-dialog header {
+  margin: 0 -8px 8px 0;
+}
+.header-dialog p {
+  color: var(--quiet);
+  margin: 8px 0 18px;
+}
+.header-dialog [role="alert"] {
+  color: var(--danger);
+}
+.header-dialog footer {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.header-dialog .primary {
+  min-height: 44px;
+  min-width: 122px;
+}
+.crop-frame {
+  position: relative;
+}
+.crop-frame canvas {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.crop-frame canvas:active {
+  cursor: grabbing;
+}
+.crop-frame:has(canvas:active)::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background:
+    linear-gradient(to right, transparent calc(100% - 1px), #ffffff69 0) 0 0/33.333% 100%,
+    linear-gradient(to bottom, transparent calc(100% - 1px), #ffffff69 0) 0 0/100% 33.333%;
+}
+.crop-scale {
+  margin: 12px 0;
+}
+.crop-scale input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent-link);
+  height: 44px;
+  cursor: pointer;
+}
+.crop-scale output {
+  font-variant-numeric: tabular-nums;
+  min-width: 4ch;
+  text-align: right;
+}
+.header-album {
+  margin: 4px 0 14px;
+  gap: 3px;
+}
+.header-album strong {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header-album span {
+  font-size: 13px;
+  color: var(--quiet);
+}
+.header-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 12px;
+}
+.header-grid button {
+  min-width: 0;
+  text-align: left;
+}
+.header-grid img,
+.header-grid span:first-child {
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--surface);
+  width: 100%;
+  aspect-ratio: 1.45;
+}
+.header-grid button:hover :first-child {
+  outline: 2px solid var(--accent-link);
+}
+.header-grid span:last-child {
+  display: block;
+  margin-top: 6px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  .header-design {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .header-dialog {
+    padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .header-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 8px;
+  }
+  .header-dialog h2 {
+    font-size: 16px;
+  }
+  .header-dialog .icon-btn {
+    width: 36px;
+    height: 44px;
+  }
+  .header-options .secondary {
+    padding: 0 6px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .header-options {
+    flex-wrap: wrap;
+  }
+  .header-feedback {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .header-dialog {
+    animation: none;
+  }
+}

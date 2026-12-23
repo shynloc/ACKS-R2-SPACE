@@ -1,3 +1,4 @@
+import { currentHeader } from "./ticketCrop";
 import { tr } from "../i18n";
 import { encode } from "uqr";
 import { APP_DISPLAY_NAME, type VisitorInfo } from "@shared";
@@ -74,7 +75,31 @@ function paper(c: Pen) {
   c.arcTo(44, 40, 88, 40, 44);
   c.closePath();
 }
-function scene(c: Pen, mark: string) {
+export function photoMark(c: Pen, mark: string) {
+  c.save();
+  const shade = c.createLinearGradient(0, 0, 992, 0);
+  shade.addColorStop(0, "#070d1ec9");
+  shade.addColorStop(0.55, "#070d1e9e");
+  shade.addColorStop(1, "#070d1e00");
+  c.fillStyle = shade;
+  c.fillRect(0, 0, 992, 421);
+  typeface(c, mark.length > 4 ? 103 : 132, 850);
+  c.fillStyle = "#fff";
+  c.shadowColor = "#0009";
+  c.shadowBlur = 7;
+  c.fillText(mark, 55, 192, 520);
+  c.restore();
+}
+
+export function scene(c: Pen, mark: string, image?: HTMLImageElement) {
+  if (image) {
+    c.save();
+    c.translate(44, 184);
+    c.drawImage(image, 0, 0, 992, 421);
+    photoMark(c, mark);
+    c.restore();
+    return;
+  }
   c.save();
   c.beginPath();
   c.rect(44, 184, 992, 421);
@@ -239,7 +264,7 @@ export async function renderTicket(info: VisitorInfo, href: string): Promise<Fil
   c.clip("evenodd");
   await header(c, url, info.brand);
   const mark = info.kind === "folder" ? "DIR" : formatMark(info.name, info.contentType);
-  scene(c, mark);
+  scene(c, mark, await currentHeader().catch(() => undefined));
   label(
     c,
     info.kind === "folder" ? tr("文件夹名称", "Folder name") : tr("文件名称", "File name"),

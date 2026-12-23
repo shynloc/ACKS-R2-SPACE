@@ -109,7 +109,7 @@ Try asking “Use only get_storage_stats. How much space do my documents and med
 
 ![The browser and MCP clients use one Worker. R2 stores bytes and D1 stores metadata and grants.](brand/en-architecture.svg)
 
-The main origin handles sign-in, management and sharing. Optional HTML preview uses a separate origin, a single-use ticket and a sandbox with scripts disabled. The main origin serves HTML as an attachment.
+The main origin handles sign-in, management and sharing. With isolated preview enabled, an HTML share link opens the page directly on the matching path of the preview origin, and that address can be copied and refreshed. Passcodes are entered on the main origin first. The preview origin shows static HTML in a sandbox with scripts disabled. Add `?info=1` to the main-origin link for details and downloads.
 
 | Service | Free allowance reference | What to watch |
 | --- | --- | --- |

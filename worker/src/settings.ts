@@ -20,7 +20,7 @@ function hasObjects(env: Env) {
 function initial(env: Env, origin: string): InstanceConfig {
   return {
     publicBaseUrl: origin,
-    previewBaseUrl: env.PREVIEW_BASE_URL.endsWith(".example.com") ? "" : env.PREVIEW_BASE_URL,
+    previewBaseUrl: env.PREVIEW_BASE_URL?.endsWith(".example.com") ? "" : (env.PREVIEW_BASE_URL ?? ""),
     filesPrefix: env.FILES_PREFIX,
     mediaPrefix: env.MEDIA_PREFIX,
     systemPrefix: env.SYSTEM_PREFIX,
@@ -128,11 +128,12 @@ for (const mode of ["manual", "check"] as const) {
 }
 settings.use("*", async (c, next) => {
   if (
-    /^\/(api\/(objects|browse|trash|uploads|stats|meta|shares|preview|access|public\/shares)|files|media|s|mcp|authorize|token|register|revoke|\.well-known)(\/|$)/.test(
+    /^\/(api\/(ticket-header|objects|browse|trash|uploads|stats|meta|shares|preview|access|public\/shares)|files|media|s|mcp|authorize|token|register|revoke|\.well-known)(\/|$)/.test(
       c.req.path,
     )
   ) {
-    const guest = /^\/(s|media|api\/public\/shares)\//.test(c.req.path);
+    const guest =
+      c.req.path === "/api/ticket-header" || /^\/(s|media|api\/public\/shares)\//.test(c.req.path);
     const row =
       c.env.DB &&
       (await saved(c.env).catch((error) => {

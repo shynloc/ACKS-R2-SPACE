@@ -165,8 +165,13 @@ export class Storage {
     return obj;
   }
 
-  async put(key: string, body: ReadableStream | Uint8Array | null, contentType: string) {
-    const obj = await this.env.BUCKET.put(key, body, { httpMetadata: { contentType } });
+  async put(
+    key: string,
+    body: ReadableStream | Uint8Array | null,
+    contentType: string,
+    customMetadata?: Record<string, string>,
+  ) {
+    const obj = await this.env.BUCKET.put(key, body, { httpMetadata: { contentType }, customMetadata });
     this.a++;
     return obj;
   }

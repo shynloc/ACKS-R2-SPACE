@@ -94,7 +94,7 @@ const messages: Record<string, string> = {
 };
 export function ShareVisitorPage() {
   // Read the escaped pathname directly: the router's splat has already been decoded.
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const relative = decodeSharePath(pathname.slice("/s/".length));
   const path = relative
     ? "/api/public/shares/" + encodeSharePath(relative) + (pathname.endsWith("/") ? "/" : "")
@@ -120,6 +120,26 @@ export function ShareVisitorPage() {
         if (c.signal.aborted) return;
         if (!r.ok) setError(data.code || "unavailable");
         else {
+          // The share cookie is scoped to /api/public/shares/. Only this endpoint
+          // can exchange it for a one-use grant on the isolated host.
+          const query = new URLSearchParams(search);
+          if (data.unlocked && query.get("info") !== "1") {
+            const entry = query.get("entry");
+            if (
+              data.kind === "folder" &&
+              entry &&
+              data.members?.some(
+                (file: { entry: string; htmlPreview?: boolean }) => file.entry === entry && file.htmlPreview,
+              )
+            ) {
+              location.replace(path + "?entry=" + encodeURIComponent(entry) + "&preview=html");
+              return;
+            }
+            if (data.htmlPreview) {
+              location.replace(path + "/content?preview=html");
+              return;
+            }
+          }
           applyBrand(data.brand);
           setInfo(data);
         }
@@ -128,7 +148,7 @@ export function ShareVisitorPage() {
         if (!c.signal.aborted) setError("unavailable");
       });
     return () => c.abort();
-  }, [path, revision]);
+  }, [path, revision, search]);
   useEffect(() => {
     if (!info?.expiresAt) return;
     const delay = info.expiresAt * 1000 - Date.now();
@@ -264,7 +284,9 @@ export function ShareVisitorPage() {
                             <a
                               target="_blank"
                               rel="noopener noreferrer"
-                              href={url + (file.htmlPreview ? "&preview=html" : "")}
+                              href={
+                                file.htmlPreview ? pathname + "?entry=" + encodeURIComponent(file.entry) : url
+                              }
                             >
                               {tr("预览", "Preview")}
                             </a>

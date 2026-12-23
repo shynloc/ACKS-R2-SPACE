@@ -1,9 +1,11 @@
+import { saveHeader, readHeader, resetHeader } from "./ticketHeader";
 import { resumable, resume } from "./resume";
 import { importUrl } from "../remote";
 import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import {
+  TICKET_MAX_BYTES,
   R2_PART_BYTES,
   DIRECT_BYTES,
   objectCategorySchema,
@@ -57,6 +59,7 @@ const withStorage: MiddlewareHandler<StorageEnv> = async (c, next) => {
 };
 
 for (const route of [
+  "/api/ticket-header",
   "/api/browse",
   "/api/trash/*",
   "/api/objects/*",
@@ -67,6 +70,37 @@ for (const route of [
 ]) {
   storageRoutes.use(route, withStorage);
 }
+
+storageRoutes.get("/api/ticket-header", async (c) => {
+  const body = await readHeader(c.var.storage);
+  if (!body) return c.body(null, 204);
+  return new Response(body, {
+    headers: { "Content-Type": "image/jpeg", "Content-Security-Policy": "default-src 'none'; sandbox" },
+  });
+});
+storageRoutes.put(
+  "/api/ticket-header",
+  bodyLimit({
+    maxSize: TICKET_MAX_BYTES,
+    onError: () => {
+      throw new StorageError(413, "header_size", "裁剪结果超过 768 KiB。");
+    },
+  }),
+  async (c) => {
+    await saveHeader(
+      c.var.storage,
+      new Uint8Array(await c.req.arrayBuffer()),
+      c.req.header("content-type"),
+      c.req.query("source"),
+      c.req.query("etag"),
+    );
+    return c.json({ ok: true });
+  },
+);
+storageRoutes.delete("/api/ticket-header", async (c) => {
+  await resetHeader(c.var.storage);
+  return c.json({ ok: true });
+});
 
 const jsonLimit = bodyLimit({
   maxSize: 96 * 1024,

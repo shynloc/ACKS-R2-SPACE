@@ -78,6 +78,9 @@ export function apiHint(code: string, hint: string) {
   }
   if (!/[\u4e00-\u9fff]/.test(hint)) return hint;
   const messages: Record<string, string> = {
+    header_size: "The crop exceeds 768 KiB.",
+    header_source: "The original image changed. Select it again from Media.",
+    header_image: "Choose an image and crop it again.",
     invalid_expiry: "Choose a single expiry option.",
     missing_parent: "Recreate the original parent folder first.",
     tag_limit: "Use up to 32 tags per item.",
