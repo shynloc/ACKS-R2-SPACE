@@ -2047,3 +2047,100 @@ it("filters effective access policies and records real daily views and downloads
   expect(await api(page + "revoked")).toMatchObject({ total: 1 });
   expect(await api(page + "private")).toMatchObject({ total: 0 });
 });
+
+// The studio never calls delete to replace a public image. Version checks
+// and the trash insert run under the same storage lease as normal writes.
+const tinyImage = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+  "base64",
+);
+async function studioFixture() {
+  const key = "media/测试.v2.png";
+  const photo = await put(key, "previous", "image/png");
+  const url = "/api/objects/studio?key=" + encodeURIComponent(key);
+  const headers = {
+    "content-type": "image/png",
+    "if-match": '"' + photo.etag + '"',
+    "x-confirm-replace": "1",
+  };
+  return { key, url, headers, photo, save: () => request(url, { method: "PUT", body: tinyImage, headers }) };
+}
+it("rejects unauthenticated, cross-site, stale and format-changing studio requests", async () => {
+  const { key, url, headers, save } = await studioFixture();
+  expect((await guest(url)).status).toBe(401);
+  expect((await guest(url, { method: "PUT", headers: { origin, ...headers }, body: tinyImage })).status).toBe(
+    401,
+  );
+  expect(
+    (
+      await request(url, {
+        method: "PUT",
+        headers: { ...headers, origin: "https://external.example.net" },
+        body: tinyImage,
+      })
+    ).status,
+  ).toBe(403);
+  expect((await request(url, { method: "PUT", body: tinyImage })).status).toBe(428);
+  expect((await request(url, { method: "PUT", headers, body: "not an image" })).status).toBe(415);
+  expect(
+    (
+      await request(url, {
+        method: "PUT",
+        headers: { ...headers, "content-type": "image/jpeg" },
+        body: tinyImage,
+      })
+    ).status,
+  ).toBe(415);
+  expect(
+    (await request(url.replace("media", "files"), { method: "PUT", headers, body: tinyImage })).status,
+  ).toBe(400);
+  await bucket.put(key, "concurrent change");
+  expect((await save()).status).toBe(409);
+  expect(await (await bucket.get(key))!.text()).toBe("concurrent change");
+  expect(await (await request(url)).json()).toMatchObject({ items: [] });
+});
+it("preserves the public path, tags and favorite and restores a private studio revision", async () => {
+  const { key, url, headers, save } = await studioFixture();
+  await api("objects/tags", { keys: [key], tags: ["field"] });
+  await api("browse/star", { key, starred: true });
+  const res = await save();
+  expect(res.status).toBe(200);
+  const { item } = (await res.json()) as { item: StorageItem };
+  const path = "/media/" + encodeURIComponent("测试.v2.png");
+  expect(Buffer.from(await (await guest(path)).arrayBuffer())).toEqual(tinyImage);
+  expect((await save()).status).toBe(412);
+  expect(await api("browse?category=media&count=1")).toMatchObject({
+    items: [{ key, tags: ["field"], starred: 1, size: tinyImage.length }],
+  });
+  const history = (await (await request(url)).json()) as { items: { id: string }[] };
+  expect(history.items).toHaveLength(1);
+  const version = history.items[0].id;
+  expect((await guest("/_system/trash/" + version + "/0")).status).not.toBe(200);
+  const restore = await request(url, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json", "if-match": '"' + item.etag + '"' },
+    body: JSON.stringify({ version }),
+  });
+  expect(restore.status).toBe(200);
+  expect(await (await guest(path)).text()).toBe("previous");
+  expect(((await (await request(url)).json()) as { items: unknown[] }).items).toHaveLength(2);
+  await api("trash/purge", { id: version, confirm: true });
+  expect(await bucket.head("_system/trash/" + version + "/0")).toBeNull();
+  expect(await (await guest(path)).text()).toBe("previous");
+});
+it("rolls back the original if image revision metadata fails to commit", async () => {
+  const { key, save } = await studioFixture();
+  await db
+    .prepare(
+      "CREATE TRIGGER studio_failure BEFORE UPDATE OF etag ON objects BEGIN SELECT RAISE(ABORT, 'failure'); END",
+    )
+    .run();
+  try {
+    expect((await save()).status).toBe(500);
+    expect(await (await bucket.get(key))!.text()).toBe("previous");
+    expect((await bucket.list()).objects.map((o) => o.key)).toEqual([key]);
+    expect(await db.prepare("SELECT count(*) FROM trash").first("count(*)")).toBe(0);
+  } finally {
+    await db.prepare("DROP TRIGGER studio_failure").run();
+  }
+});

@@ -1,3 +1,5 @@
+import { supported } from "../studio/engine";
+import { Crop } from "lucide-react";
 import { tr } from "../i18n";
 import { BatchBar } from "../components/BatchBar";
 import type { ShareTools } from "../hooks/useShares";
@@ -28,6 +30,8 @@ import { Access, QuickCopy, Publication, shortDate, StarButton } from "../compon
 import { type Item, type Zones, dateLabel, sizeLabel, kind } from "../lib/storage";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 export type Actions = {
+  editImage: (item: Item, edit?: boolean) => void;
+  batchImages: (items: Item[]) => void;
   shares: ShareTools;
   choose: (item: Item) => void;
   quick: (item: Item) => void;
@@ -377,6 +381,7 @@ export function StoragePage({
     >
       {selection && zones ? (
         <BatchBar
+          editImages={action.batchImages}
           rows={items}
           selected={items.filter((i) => selection.has(i.key))}
           change={select}
@@ -730,6 +735,16 @@ export function StoragePage({
                   {grid && (
                     <div className="thumb">
                       <Preview item={item} />
+                      {!selection && item.category === "media" && supported(item.content_type) && (
+                        <button
+                          className="photo-edit glass-pill"
+                          title={tr("编辑图片", "Edit image")}
+                          aria-label={tr("编辑图片 ", "Edit image ") + item.name}
+                          onClick={() => action.editImage(item)}
+                        >
+                          <Crop />
+                        </button>
+                      )}
                     </div>
                   )}
                   {selectBox}
@@ -763,6 +778,16 @@ export function StoragePage({
                     {!selection && (
                       <>
                         <div className="row-quick">
+                          {!grid && item.category === "media" && supported(item.content_type) && (
+                            <button
+                              type="button"
+                              title={tr("编辑图片", "Edit image")}
+                              className="mini-action"
+                              onClick={() => action.editImage(item)}
+                            >
+                              <Crop />
+                            </button>
+                          )}
                           <StarButton item={item} action={action} />
                           {live && (
                             <button

@@ -1285,12 +1285,62 @@ body:has(.workspace)::after {
 }
 @container library (min-width:791px) and (max-width:980px) {
   .asset-browser .asset-line {
-    grid-template-columns: 30px minmax(0, 1fr) min(90px, var(--col-type)) min(100px, var(--col-bytes)) min(
-        136px,
-        var(--col-time)
-      ) min(125px, var(--col-access)) 76px;
+    grid-template-columns:
+      30px minmax(0, 1fr) min(90px, var(--col-type)) min(100px, var(--col-bytes)) min(136px, var(--col-time))
+      min(125px, var(--col-access)) 76px;
   }
   .asset-line .row-quick {
     right: 84px;
+  }
+}
+.photo-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+.photo-tools button {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 8px;
+}
+.asset-browser .photo-edit {
+  position: absolute;
+  z-index: 3;
+  right: 7px;
+  top: 7px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: white;
+  background: #14151a9e;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.asset-browser .tile:hover .photo-edit,
+.photo-edit:focus-visible,
+.tile:focus-within .photo-edit {
+  opacity: 1;
+}
+.asset-browser .photo-edit:hover {
+  background: #101216;
+}
+.asset-browser .photo-edit svg {
+  width: 18px;
+  height: 18px;
+}
+.batch-actions .batch-photo {
+  color: var(--accent-link);
+}
+@media (max-width: 767px) {
+  .asset-browser .photo-edit {
+    opacity: 1;
+  }
+  .batch-actions:has(.batch-photo) button {
+    min-width: 36px;
+    padding-inline: 4px;
+    font-size: 11px;
   }
 }

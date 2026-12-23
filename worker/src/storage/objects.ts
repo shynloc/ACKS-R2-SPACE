@@ -434,3 +434,103 @@ export function resolveTrash(s: Storage, id: string, purge: boolean, publish: bo
     await s.remove(blobs);
   });
 }
+
+// Studio revisions use the existing private trash namespace, so quota,
+// permanent removal and a missing original all have the usual trash semantics.
+type ImageRevision = Archived & { studio: true };
+const staleImage = () => new StorageError(412, "image_changed", "原图已更改。请重新打开图片，或保存为副本。");
+function imageFormat(bytes: Uint8Array) {
+  const prefix = (...list: number[]) => list.every((n, i) => n === bytes[i]);
+  if (bytes.length < 24) return;
+  if (
+    prefix(137, 80, 78, 71, 13, 10, 26, 10) &&
+    bytes[12] === 73 &&
+    bytes[13] === 72 &&
+    bytes[14] === 68 &&
+    bytes[15] === 82
+  )
+    return "image/png";
+  if (prefix(255, 216, 255) && bytes.at(-2) === 255 && bytes.at(-1) === 217) return "image/jpeg";
+  if (prefix(82, 73, 70, 70) && new TextDecoder().decode(bytes.subarray(8, 15)) === "WEBPVP8")
+    return "image/webp";
+}
+
+export async function replaceImage(
+  s: Storage,
+  key: string,
+  etag: string,
+  input: { type: string; bytes: Uint8Array } | { version: string },
+) {
+  if (s.file(key) !== "media") throw new StorageError(400, "invalid_target", "仅支持图床中的图片。");
+  if (!etag) throw staleImage();
+  return s.lock("objects", async () => {
+    const old = await lookup(s, key);
+    if (!old || old.is_folder || old.etag !== etag) throw staleImage();
+    const type = old.content_type;
+    if (!type || !["image/png", "image/webp", "image/jpeg"].includes(type))
+      throw new StorageError(415, "studio_type", "仅支持 PNG、JPEG 或 WebP。");
+    let payload: Uint8Array | ReadableStream;
+    if ("version" in input) {
+      const entries = await s.db
+        .prepare("SELECT entries FROM trash WHERE id=? AND root=? AND category='media' AND count=1")
+        .bind(input.version, key)
+        .first<string>("entries");
+      const revision: ImageRevision | undefined = entries ? JSON.parse(entries)[0] : undefined;
+      if (
+        !revision?.studio ||
+        revision.row.key !== key ||
+        revision.row.content_type !== type ||
+        revision.blob !== s.zones.system + "trash/" + input.version + "/0"
+      )
+        throw staleImage();
+      const source = await s.get(revision.blob);
+      if (!source || source.etag !== revision.version || source.size !== revision.row.size)
+        throw staleImage();
+      s.checkSize(source.size);
+      payload = source.body;
+    } else {
+      s.checkSize(input.bytes.byteLength);
+      if (input.type !== type || imageFormat(input.bytes) !== type)
+        throw new StorageError(415, "studio_type", "请保持原图片格式。转换格式时请保存为副本。");
+      payload = input.bytes;
+    }
+    const id = crypto.randomUUID(),
+      blob = s.zones.system + "trash/" + id + "/0";
+    const saved = await copyVersion(s, key, blob, old.etag, old.size);
+    let written: R2Object | undefined;
+    try {
+      written = await s.putMatching(key, payload, type, etag);
+      const entry: ImageRevision = { studio: true, row: old, blob, version: saved.etag };
+      const updated = now();
+      await s.db.batch([
+        s.db
+          .prepare(
+            "INSERT INTO trash(id,root,category,deleted_at,count,bytes,entries) VALUES(?,?,'media',?,1,?,?)",
+          )
+          .bind(id, key, updated, old.size, JSON.stringify([entry])),
+        s.db
+          .prepare("UPDATE objects SET etag=?,size=?,updated_at=? WHERE key=?")
+          .bind(written.etag, written.size, updated, key),
+      ]);
+      return { etag: written.etag, size: written.size, updated_at: updated };
+    } catch (error) {
+      // Never overwrite a newer R2 writer during compensation. Retain the
+      // backup if even the conditional rollback fails.
+      if (written) {
+        const backup = await s.get(blob);
+        if (!backup || backup.etag !== saved.etag) throw staleImage();
+        const reverted = await s.putMatching(key, backup.body, type, written.etag);
+        // Restoring a multipart original through put gives it a single-part ETag.
+        if (reverted.etag !== old.etag) {
+          const result = await s.db
+            .prepare("UPDATE objects SET etag=? WHERE key=? AND etag=?")
+            .bind(reverted.etag, key, old.etag)
+            .run();
+          if (!result.meta.changes) throw staleImage();
+        }
+      }
+      await s.remove([blob]);
+      throw error;
+    }
+  });
+}

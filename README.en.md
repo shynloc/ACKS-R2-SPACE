@@ -94,6 +94,14 @@ Sign in, check Settings and run `npm run doctor -- https://YOUR-HOST`. If setup 
 - **Batch actions.** The page gallery holds 18 items per page, other libraries 40. Selection stays on one page. Filters and sorting cover the whole result set. Move, tag, download, share or delete in batches. Folder operations count descendants toward the limit of 40.
 - **Recovery.** Web deletions stay in Trash and consume storage until permanent removal. Overwrites, the original delete API and MCP deletes bypass Trash. Restore wanted items before backing up. Archives exclude Trash.
 
+## Image Studio
+
+![Local logo and text layers in the browser editor](brand/en-studio.png)
+
+Open a Media photo, crop it and add a logo or text watermark. Save a new public copy, download locally or confirm a same-format replacement to keep the original URL. The previous version stays in private Trash and uses storage. Batch edits only produce copies or a ZIP.
+
+[Studio controls and offline agent commands](INSTALL.en.md#image-studio) · [ACKS Watermarker license](licenses/ACKS-Watermarker.txt)
+
 ## One page for readers and agents
 
 Share `/s/course/slides.html` to open a self-contained presentation on the same host. Set a memorable alias such as `/p/ai-course` or print the stable URL on a card. Both survive a rename. The ••• menu switches to a text view and opens details and permitted downloads.

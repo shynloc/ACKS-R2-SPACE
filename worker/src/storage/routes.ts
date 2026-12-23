@@ -15,6 +15,7 @@ import {
 } from "../../../shared/src/index";
 import { Storage, StorageError, checkName, invalid } from "./core";
 import {
+  replaceImage,
   trashItems,
   resolveTrash,
   MAX_TREE,
@@ -188,7 +189,7 @@ storageRoutes.get("/api/trash", async (c) => {
   const [items, summary] = await db.batch([
     db
       .prepare(
-        "SELECT id,root,category,deleted_at,count,bytes FROM trash ORDER BY deleted_at DESC,id LIMIT 40 OFFSET ?",
+        "SELECT id,root,category,deleted_at,count,bytes,json_extract(entries,'$[0].studio') AS studio FROM trash ORDER BY deleted_at DESC,id LIMIT 40 OFFSET ?",
       )
       .bind(offset),
     db.prepare("SELECT count(*) AS total,coalesce(sum(bytes),0) AS bytes FROM trash"),
@@ -500,3 +501,32 @@ storageRoutes.get("/api/browse/cover", async (c) => {
   const layout = partial ? "" : staticView(html).join("");
   return c.json({ title, layout, hasText: partial ? null : !!parsed.text.trim() });
 });
+
+const studio = "/api/objects/studio";
+storageRoutes.get(studio, async (c) => {
+  const path = key.parse(c.req.query("key")),
+    s = c.var.storage;
+  if (s.file(path) !== "media") invalid("Media only.");
+  const { results } = await s.db
+    .prepare(
+      `SELECT id,bytes,deleted_at FROM trash WHERE root=? AND category='media'
+ AND json_extract(entries,'$[0].studio')=1 ORDER BY deleted_at DESC,rowid DESC LIMIT 40`,
+    )
+    .bind(path)
+    .all();
+  return c.json({ items: results });
+});
+for (const method of ["PUT", "POST"] as const) {
+  storageRoutes.on(method, studio, method === "PUT" ? directLimit : jsonLimit, async (c) => {
+    const path = key.parse(c.req.query("key"));
+    const match = c.req.header("if-match")?.match(/^"([^"]+)"$/);
+    if (!match || c.req.header("x-confirm-replace") !== "1")
+      throw new StorageError(428, "studio_confirm", "替换需要确认原图版本。");
+    const input =
+      method === "PUT"
+        ? { type: c.req.header("content-type") || "", bytes: new Uint8Array(await c.req.arrayBuffer()) }
+        : z.strictObject({ version: z.uuid() }).parse(await c.req.json());
+    const item = await replaceImage(c.var.storage, path, match[1], input);
+    return c.json({ ok: true, item });
+  });
+}

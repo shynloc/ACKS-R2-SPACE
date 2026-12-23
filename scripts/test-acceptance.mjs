@@ -503,6 +503,63 @@ async function exercise(origin, page, guest) {
   assert.equal((await guest.request.get(content)).status(), 404);
   pass();
 
+  // Cover the regression where Save copy on one photo could export the entire lightbox.
+  step = "image-studio";
+  const media = ["studio-a.png", "studio-b.png"];
+  const png = Buffer.from(
+    await page.evaluate(() => {
+      const c = document.createElement("canvas");
+      c.width = 320;
+      c.height = 180;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#123db8";
+      ctx.fillRect(0, 0, 200, 180);
+      return c.toDataURL("image/png").split(",")[1];
+    }),
+    "base64",
+  );
+  for (const filename of media) {
+    const res = await page.request.put(origin + "/api/objects?key=media%2F" + filename, {
+      headers: { origin, "content-type": "image/png" },
+      data: png,
+    });
+    assert.equal(res.status(), 200);
+  }
+  await page.goto(origin + "/admin/media");
+  const tile = page.locator(".asset").filter({ hasText: media[0] });
+  await tile.locator(".hit").dblclick();
+  const studio = page.locator(".image-studio");
+  await studio.getByRole("button", { name: "Edit", exact: true }).click();
+  await button(page, "1:1").click();
+  await studio.locator("nav").getByText("Export", { exact: true }).click();
+  await studio.getByLabel("Width", { exact: true }).fill("128");
+  assert.equal(await studio.getByLabel("Height", { exact: true }).inputValue(), "128");
+  await button(page, "WebP").click();
+  await button(page, "Save copy").click();
+  await studio.locator(".studio-saved a").first().waitFor();
+  await studio.getByRole("button", { name: "Close", exact: true }).click();
+  const library = await (await page.request.get(origin + "/api/browse?category=media&count=1")).json();
+  assert.equal(library.total, 3);
+  const derivative = "studio-a_edited.webp";
+  assert(library.items.some((i) => i.name === derivative));
+  const exported = await page.evaluate(async (name) => {
+    const im = new Image();
+    im.src = "/media/" + name;
+    await im.decode();
+    return [im.naturalWidth, im.naturalHeight];
+  }, derivative);
+  assert.deepEqual(exported, [128, 128]);
+  assert((await (await page.request.get(origin + "/media/" + media[0])).body()).equals(png));
+  assert.equal(
+    (
+      await page.request.post(origin + "/api/objects/delete", {
+        headers: { origin },
+        data: { keys: [...media, derivative].map((name) => "media/" + name), confirm: true },
+      })
+    ).status(),
+    200,
+  );
+
   begin("oauth-mcp-revocation");
   await oauth(origin, page);
 }

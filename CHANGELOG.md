@@ -2,6 +2,10 @@
 
 ## 未发布 · Unreleased
 
+- 新增图片工作室，支持裁剪、图层水印、标注、目标体积压缩、批量副本与 ZIP。Image Studio adds cropping, layered watermarks, markup, target-size compression, batch copies and ZIP downloads.
+- 同格式替换保留直链并保存编辑前版本，支持恢复。新增离线图片处理命令。Same-format replacements keep the public URL and save recoverable revisions. Local processing is available via `npm run image`.
+- 此次图片更新沿用 0011 后的现有结构，无额外迁移或密钥。Image Studio requires no new migrations or credentials beyond the existing 0011 setup.
+
 - 工作台聚合最近发布、公开图片、分享动态和待处理上传。新增网页库、收藏、跨目录索引和访问统计。The workspace now groups recent publications, public media, share activity and unfinished uploads. New Pages, Favorites, cross-folder search and Analytics views.
 - 列表增加列宽、密度、筛选、右键菜单和快捷操作。Mobile and desktop libraries add access filters, density settings for desktop, range selection and quick actions.
 - 在 0010 后先应用 `0011_workspace_views.sql`，访问趋势从此开始累计。Apply 0011 after 0010 before upgrading the Worker. Daily counters start at migration.

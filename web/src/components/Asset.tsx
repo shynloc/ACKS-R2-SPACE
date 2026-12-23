@@ -60,7 +60,14 @@ export function Preview({ item, detail = false }: { item: Item; detail?: boolean
   const [duration, setDuration] = useState(0);
   const [failed, setFailed] = useState(false);
   if (!failed && kind(item) === "图片")
-    return <img src={item.path} loading="lazy" alt="" onError={() => setFailed(true)} />;
+    return (
+      <img
+        src={item.path + "?v=" + encodeURIComponent(item.etag || "")}
+        loading="lazy"
+        alt=""
+        onError={() => setFailed(true)}
+      />
+    );
   if (!failed && kind(item) === "视频")
     return (
       <>

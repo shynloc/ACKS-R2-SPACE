@@ -68,6 +68,26 @@ node scripts/setup.mjs configure --worker my-space --subdomain team --site-name 
 
 **Upgrade** · Verify a backup, apply [0011_workspace_views.sql](migrations/0011_workspace_views.sql) after 0010, then update the Worker. No additional domain, secret or service is needed.
 
+## Image Studio
+
+Double-click a Media image to open the viewer and use the arrow keys to browse the current page. Open Edit image from the thumbnail, context menu or details panel. On mobile, use the crop icon or image details. Static JPEG, PNG and WebP inputs up to 32 MiB and 48 MP are supported. Convert HEIC first. Animated files are excluded from editing.
+
+1. Crop, rotate and flip before adding layers. Drag the selection or its corners, pinch to zoom and hold Compare for the original. Resize uses the crop ratio. Undo with Ctrl/Command + Z, redo with Shift + Ctrl/Command + Z.
+2. Add text, a local logo or the site logo. Drag, align, adjust opacity, rotate, tile or remove a white background. Reorder, hide and lock layers. Use solid redaction for sensitive regions and verify before sharing. Layers stay relative to the output frame, so review them after changing the crop.
+3. Export up to 16 MP and 8192 px per side. Choose quality and a KiB ceiling for JPEG or WebP. Reduce dimensions if the target cannot be reached. PNG preserves transparency, JPEG uses a matte. Re-encoding discards original EXIF and GPS. Downloading alone does not publish.
+4. Save a copy creates a **public** sibling without overwriting existing files. Select several images for sequential processing with a shared watermark and maximum side. Save copies and copy Markdown, or download a ZIP up to 96 MiB. Batch edits never replace originals.
+5. Confirm a single same-format replacement up to 20 MiB within the instance limit to retain its URL. History restores the latest 40 revisions at that path. Restoring saves the current version first. Renames do not move history. Private revisions consume Trash storage and are excluded from standard backups. Purging is permanent. Old copies may stay cached for five minutes. Previously shared copies cannot be recalled.
+
+### Local agent workflow
+
+Install dependencies and Chrome, optionally set CHROME_PATH, then run the commands below. Only a new local output is written. No cloud credentials or upload are needed. Authorize uploads separately.
+
+```sh
+npm run image -- photo.jpg blog.webp --max-side 1600 --quality 85 --target-kib 300
+npm run image -- photo.jpg cover.png --aspect 3:4 --logo mark.png
+npm run image -- photo.jpg proof.webp --text "Studio" --tile --angle=-25 --opacity 45
+```
+
 ## HTML and agent reading
 
 Share a self-contained HTML file at `/s/course/slides.html`. The first response contains readable text without JavaScript. A sandboxed layout loads on the same address, with text still available if loading fails. Inline styles, data images and fonts are supported. Document scripts, external assets, form submission and top navigation are blocked. Use the ••• menu or append `?info=1` for file details and the QR card. Only the optional administrator preview needs a separate host.

@@ -352,7 +352,11 @@ export function Workspace({
                 <div className="film">
                   {pictures.map((item) => (
                     <button key={item.key} title={item.name} onClick={() => action.details(item)}>
-                      <img alt={item.name} loading="lazy" src={item.path} />
+                      <img
+                        alt={item.name}
+                        loading="lazy"
+                        src={item.path + "?v=" + encodeURIComponent(item.etag || "")}
+                      />
                     </button>
                   ))}
                 </div>

@@ -1,5 +1,7 @@
 import { tr } from "../i18n";
-import { Share2, Bot, ExternalLink, Star, Copy } from "lucide-react";
+import { studioImage } from "../studio/io";
+import { supported } from "../studio/engine";
+import { Crop, Maximize2, Share2, Bot, ExternalLink, Star, Copy } from "lucide-react";
 import { useShares } from "../hooks/useShares";
 import { ShareDialog } from "../components/ShareDialog";
 import { TrashPage } from "../pages/TrashPage";
@@ -53,7 +55,9 @@ function decode(segment: string) {
     return segment;
   }
 }
+const ImageStudio = lazy(() => import("../studio/ImageStudio"));
 export function AppShell() {
+  const [studio, showStudio] = useState<{ items: Item[]; start: number; edit: boolean; batch: boolean }>();
   const mobile = useMediaQuery("(max-width:767px)");
   const tablet = useMediaQuery("(min-width:768px) and (max-width:1023px)");
   const theme = useTheme();
@@ -256,7 +260,17 @@ export function AppShell() {
     setSelected(item);
     setOpen(true);
   }
+  function editImage(item: Item, edit = true) {
+    clear();
+    const images = library.items.filter(studioImage);
+    const start = images.findIndex((i) => i.key === item.key);
+    showStudio({ items: start < 0 ? [item] : images, start: Math.max(0, start), edit, batch: false });
+  }
   function quick(item: Item) {
+    if (studioImage(item)) {
+      editImage(item, false);
+      return;
+    }
     if (item.is_folder) {
       navigate("/admin" + item.path);
       return;
@@ -291,6 +305,11 @@ export function AppShell() {
     }
   }
   const action: Actions = {
+    editImage,
+    batchImages: (items) => {
+      clear();
+      showStudio({ items, start: 0, batch: true, edit: true });
+    },
     quick,
     star,
     details: inspect,
@@ -336,6 +355,19 @@ export function AppShell() {
       const options: Option[] = [
         { icon: Info, label: tr("查看详情", "Details"), action: () => inspect(item) },
       ];
+      if (studioImage(item)) {
+        options.unshift({
+          icon: Maximize2,
+          label: tr("查看大图", "Full screen"),
+          action: () => editImage(item, false),
+        });
+        if (supported(item.content_type))
+          options.splice(1, 0, {
+            icon: Crop,
+            label: tr("编辑图片", "Edit image"),
+            action: () => editImage(item),
+          });
+      }
       const live = shares.byKey.get(item.key);
       if (live?.status === "active") {
         options.push(
@@ -548,6 +580,17 @@ export function AppShell() {
           tools={shares}
           leaving={shareDialog.leaving}
         />
+      )}
+      {studio && (
+        <Suspense
+          fallback={
+            <div role="status" className="toast glass-pill">
+              {tr("正在加载工作室…", "Loading studio…")}
+            </div>
+          }
+        >
+          <ImageStudio {...studio} close={() => showStudio(undefined)} refresh={refresh} />
+        </Suspense>
       )}
       <UploadCenter
         onTasks={setTasks}

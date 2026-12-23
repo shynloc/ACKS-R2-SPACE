@@ -2,7 +2,8 @@ import { uiLabel, tr } from "../i18n";
 import { FlowMenu } from "./glass/Controls";
 import { SlideConfirm } from "./SlideConfirm";
 import { createPortal } from "react-dom";
-import { Tags, Share2, Ellipsis, Download, FileCode } from "lucide-react";
+import { supported } from "../studio/engine";
+import { Images, Tags, Share2, Ellipsis, Download, FileCode } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Folder, FolderInput, Link2, Trash2, X } from "lucide-react";
 import { parentPrefix, readableShareUrl, type Category } from "@shared";
@@ -21,6 +22,7 @@ import type { ShareTools } from "../hooks/useShares";
 
 type Mode = "移动" | "删除" | "创建分享" | "打标签";
 type Props = {
+  editImages: (items: Item[]) => void;
   rows: Item[];
   selected: Item[];
   zones: Zones;
@@ -28,7 +30,7 @@ type Props = {
   change: (keys?: Set<string>) => void;
   refresh: () => void;
 };
-export function BatchBar({ rows, selected, zones, shares, change, refresh }: Props) {
+export function BatchBar({ editImages, rows, selected, zones, shares, change, refresh }: Props) {
   const [action, setAction] = useState<Mode>();
   const [removeTags, setRemoveTags] = useState(false);
   const [draft, edit] = useState("");
@@ -252,6 +254,19 @@ export function BatchBar({ rows, selected, zones, shares, change, refresh }: Pro
             role="toolbar"
             aria-label={tr("批量操作", "Selected items")}
           >
+            {selected.every((i) => i.category === "media" && !i.is_folder && supported(i.content_type)) && (
+              <button
+                className="batch-photo"
+                aria-label={tr("批量编辑图片", "Batch edit images")}
+                onClick={() => {
+                  editImages(selected);
+                  change();
+                }}
+              >
+                <Images />
+                {tr("编辑", "Edit")}
+              </button>
+            )}
             <button aria-label={tr("移动", "Move")} onClick={() => start("移动")}>
               <FolderInput />
               {tr("移动", "Move")}

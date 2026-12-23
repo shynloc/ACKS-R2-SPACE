@@ -176,6 +176,16 @@ export class Storage {
     return obj;
   }
 
+  async putMatching(key: string, body: ReadableStream | Uint8Array, type: string, etag: string) {
+    const obj = await this.env.BUCKET.put(key, body, {
+      onlyIf: { etagMatches: etag },
+      httpMetadata: { contentType: type },
+    });
+    if (!obj) throw new StorageError(412, "image_changed", "原图已更改，请重新打开。");
+    this.a++;
+    return obj;
+  }
+
   async copy(from: string, to: string) {
     const source = await this.get(from);
     if (!source) throw new StorageError(409, "missing_source", `Missing R2 data for ${objectName(from)}.`);

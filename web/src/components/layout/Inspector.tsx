@@ -2,7 +2,9 @@ import { StarButton, QuickCopy } from "../Publication";
 import { uiLabel, tr } from "../../i18n";
 import { Link } from "react-router-dom";
 import { CopyLinks, expiryLabel } from "../ShareDialog";
-import { X, Download, ExternalLink, Eye, Tags, Share2 } from "lucide-react";
+import { studioImage } from "../../studio/io";
+import { supported } from "../../studio/engine";
+import { Crop, Maximize2, X, Download, ExternalLink, Eye, Tags, Share2 } from "lucide-react";
 import { Preview } from "../Asset";
 import { kind, sizeLabel, dateLabel, type Item } from "../../lib/storage";
 import type { Actions } from "../../pages/StoragePage";
@@ -63,6 +65,20 @@ export function Inspector({
           </a>
         )}
       </div>
+      {studioImage(item) && (
+        <div className="photo-tools">
+          <button className="secondary" onClick={() => action.editImage(item, false)}>
+            <Maximize2 />
+            {tr("查看大图", "Full screen")}
+          </button>
+          {supported(item.content_type) && (
+            <button className="primary" onClick={() => action.editImage(item)}>
+              <Crop />
+              {tr("编辑图片", "Edit image")}
+            </button>
+          )}
+        </div>
+      )}
       <h3>{item.name}</h3>
       <p className="mono">{item.key}</p>
       <dl>

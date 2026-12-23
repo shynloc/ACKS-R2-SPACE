@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { ArchiveRestore, Trash2, RefreshCw, Folder, File } from "lucide-react";
-import { api, post, errorText, dateLabel, sizeLabel } from "../lib/storage";
+import { apiCode, api, post, errorText, dateLabel, sizeLabel } from "../lib/storage";
 import { tr } from "../i18n";
 
 type Entry = {
+  studio?: number;
   id: string;
   root: string;
   category: "files" | "media";
@@ -66,7 +67,15 @@ export function TrashPage({
       reload((n) => n + 1);
       refresh();
     } catch (e) {
-      notify(errorText(e), true);
+      notify(
+        item.studio && !purge && apiCode(e) === "already_exists"
+          ? tr(
+              "原路径有图片，请进入该图的「编辑图片 → 版本」恢复。",
+              "This image exists. Use Edit image → History to restore it.",
+            )
+          : errorText(e),
+        true,
+      );
     } finally {
       setBusy(false);
     }
@@ -108,6 +117,7 @@ export function TrashPage({
             <div>
               <strong>{item.root}</strong>
               <small>
+                {item.studio ? tr("编辑前版本 · ", "Image revision · ") : ""}
                 {dateLabel(item.deleted_at)} · {sizeLabel(item.bytes)} · {item.count}
                 {tr(" 项", item.count === 1 ? " item" : " items")}
               </small>
