@@ -28,7 +28,7 @@
 
 ## 连接 Codex
 
-> 我已部署工作台，主地址为 <HTTPS 源地址>。先检查 Codex 是否已有同名 MCP 连接。若没有，使用 codex mcp add r2_workspace --url <HTTPS 源地址>/mcp 接入。走 OAuth，让我本人在工作台页面确认应用名、回调域和权限。不要索要密码、复制回调链接或创建 PAT。验证 23 项工具发现和只读统计。没有独立测试目录授权时不要执行写操作。
+> 我已部署工作台，主地址为 <HTTPS 源地址>。先检查 Codex 是否已有同名 MCP 连接。若没有，使用 codex mcp add r2_workspace --url <HTTPS 源地址>/mcp 接入。走 OAuth，让我本人在工作台页面确认应用名、回调域和权限。不要索要密码、复制回调链接或创建 PAT。验证 29 项工具发现和只读统计。没有独立测试目录授权时不要执行写操作。
 
 ## English · deployment agent prompt
 

@@ -4,6 +4,8 @@ import { StorageError, now } from "./storage/core";
 
 export type Row = {
   id: string;
+  slug: string | null;
+  guidance: string | null;
   kind: "file" | "folder";
   member_id?: string;
   object_key: string;
@@ -24,9 +26,9 @@ export type Row = {
 };
 // M3 permitted duplicate links. Only the newest M3 record per key is authoritative,
 // even when expired/revoked. Never fall back to a previous, less restrictive policy.
-export const select = `SELECT s.*,x.allow_download,x.download_count,x.note,x.unlock_version,
+export const select = `SELECT s.*,p.slug,p.guidance,x.allow_download,x.download_count,x.note,x.unlock_version,
  o.name, CASE WHEN s.kind='folder' THEN (SELECT coalesce(sum(f.size),0) FROM share_members m JOIN objects f ON f.key=m.object_key WHERE m.share_id=s.id) ELSE o.size END AS size,o.content_type,o.etag FROM shares s JOIN share_options x ON x.share_id=s.id
- JOIN objects o ON o.key=s.object_key WHERE o.category='files' AND ((s.kind='file' AND o.is_folder=0) OR (s.kind='folder' AND o.is_folder=1 AND s.prefix=s.object_key))
+ LEFT JOIN share_pages p ON p.share_id=s.id JOIN objects o ON o.key=s.object_key WHERE o.category='files' AND ((s.kind='file' AND o.is_folder=0) OR (s.kind='folder' AND o.is_folder=1 AND s.prefix=s.object_key))
  AND s.rowid=(SELECT latest.rowid FROM shares latest JOIN share_options opt ON opt.share_id=latest.id
  WHERE latest.kind=s.kind AND latest.object_key=s.object_key
  ORDER BY latest.created_at DESC,latest.rowid DESC LIMIT 1)`;

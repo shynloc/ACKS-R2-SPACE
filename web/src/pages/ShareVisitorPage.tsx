@@ -36,8 +36,8 @@ function Content({ info, url }: { info: VisitorInfo; url: string }) {
   if (info.htmlPreview)
     return (
       <div>
-        <a className="secondary" href={url + "?preview=html"} target="_blank" rel="noopener noreferrer">
-          {tr("打开独立 HTML 预览 ↗", "Open isolated HTML preview ↗")}
+        <a className="secondary" href={location.pathname} target="_blank" rel="noopener noreferrer">
+          {tr("打开网页 ↗", "Open page ↗")}
         </a>
         <small>
           {tr(
@@ -94,7 +94,7 @@ const messages: Record<string, string> = {
 };
 export function ShareVisitorPage() {
   // Read the escaped pathname directly: the router's splat has already been decoded.
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const relative = decodeSharePath(pathname.slice("/s/".length));
   const path = relative
     ? "/api/public/shares/" + encodeSharePath(relative) + (pathname.endsWith("/") ? "/" : "")
@@ -120,26 +120,6 @@ export function ShareVisitorPage() {
         if (c.signal.aborted) return;
         if (!r.ok) setError(data.code || "unavailable");
         else {
-          // The share cookie is scoped to /api/public/shares/. Only this endpoint
-          // can exchange it for a one-use grant on the isolated host.
-          const query = new URLSearchParams(search);
-          if (data.unlocked && query.get("info") !== "1") {
-            const entry = query.get("entry");
-            if (
-              data.kind === "folder" &&
-              entry &&
-              data.members?.some(
-                (file: { entry: string; htmlPreview?: boolean }) => file.entry === entry && file.htmlPreview,
-              )
-            ) {
-              location.replace(path + "?entry=" + encodeURIComponent(entry) + "&preview=html");
-              return;
-            }
-            if (data.htmlPreview) {
-              location.replace(path + "/content?preview=html");
-              return;
-            }
-          }
           applyBrand(data.brand);
           setInfo(data);
         }
@@ -148,7 +128,7 @@ export function ShareVisitorPage() {
         if (!c.signal.aborted) setError("unavailable");
       });
     return () => c.abort();
-  }, [path, revision, search]);
+  }, [path, revision]);
   useEffect(() => {
     if (!info?.expiresAt) return;
     const delay = info.expiresAt * 1000 - Date.now();

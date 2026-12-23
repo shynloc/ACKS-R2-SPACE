@@ -16,6 +16,10 @@ export type Share = SharedFile & {
   id: string;
   key: string;
   url: string;
+  pageUrl?: string;
+  stableUrl?: string;
+  slug?: string;
+  guidance?: string;
   status: ShareStatus;
   note: string;
   accessCount: number;
@@ -28,8 +32,11 @@ export type VisitorInfo = SharedFile & {
   unlocked: boolean;
   htmlPreview?: boolean;
   brand: SiteBrand;
+  stableUrl?: string;
 };
 export type ShareChanges = {
+  slug?: string | null;
+  guidance?: string;
   members?: { key: string; etag: string }[];
   password?: string | null;
   expiresAt?: number | null;

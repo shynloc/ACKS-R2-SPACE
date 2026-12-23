@@ -225,7 +225,10 @@ export function Settings({ embedded = false }: { embedded?: boolean } = {}) {
               )}{" "}
               {state.previewEnabled
                 ? tr("独立 HTML 预览已启用。", "Isolated HTML preview enabled.")
-                : tr("独立 HTML 预览尚未启用。", "Isolated HTML preview disabled.")}{" "}
+                : tr(
+                    "未启用管理员独立预览，普通 HTML 分享仍可阅读。",
+                    "Admin preview disabled. HTML sharing still works.",
+                  )}{" "}
               {state.locked
                 ? tr(
                     "已有配置或数据，前缀已锁定。",

@@ -48,6 +48,7 @@ const tables = {
     note: str,
     unlock_version: str,
   }),
+  share_pages: z.strictObject({ share_id: str, slug: str.nullable(), guidance: str }),
   share_members: z.strictObject({ id: str, share_id: str, object_key: key }),
   usage_monthly: z.strictObject({
     month: str.regex(/^\d{4}-(0[1-9]|1[0-2])$/),
@@ -65,7 +66,11 @@ const archive = z.strictObject({
   created: str,
   source: checksum,
   config: instanceSchema,
-  rows: z.strictObject(Object.fromEntries(names.map((n) => [n, z.array(tables[n])]))),
+  rows: z.strictObject(
+    Object.fromEntries(
+      names.map((n) => [n, n === "share_pages" ? z.array(tables[n]).default([]) : z.array(tables[n])]),
+    ),
+  ),
   files: z.array(z.strictObject({ key, sha256: checksum })),
 });
 export const sha = (value) => createHash("sha256").update(value).digest("hex");
@@ -85,6 +90,8 @@ function validate(data) {
   const objects = unique(rows.objects, "key"),
     links = unique(rows.shares, "id");
   const blobs = unique(files, "key");
+  unique(rows.share_pages, "share_id");
+  for (const p of rows.share_pages) if (!links.has(p.share_id)) fail("Unknown page");
   unique(rows.share_options, "share_id");
   unique(rows.share_members, "id");
   unique(rows.usage_monthly, "month");
@@ -136,6 +143,11 @@ function validate(data) {
   return { config, rows, files };
 }
 async function readRows(db, name) {
+  if (
+    name === "share_pages" &&
+    !(await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='share_pages'").first())
+  )
+    return [];
   const cols = Object.keys(tables[name].shape).join(",");
   const filter =
     name === "objects"
@@ -184,6 +196,7 @@ function stable({ config, rows }) {
       links: rows.shares.map(({ access_count, ...r }) => r),
       options: rows.share_options.map(({ download_count, ...r }) => r),
       members: rows.share_members,
+      ...(rows.share_pages.length ? { pages: rows.share_pages } : {}),
     }),
   );
 }
@@ -404,6 +417,7 @@ export async function restore({ DB, BUCKET }, dir, options = {}) {
     "objects",
     "shares",
     "share_options",
+    "share_pages",
     "share_members",
     "usage_monthly",
     "instance_settings",

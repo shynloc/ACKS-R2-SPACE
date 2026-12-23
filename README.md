@@ -2,7 +2,7 @@
 
 ![ACKS R2 SPACE · 私有文档，公开图床，随时可撤销的分享](brand/zh-cover.png)
 
-<p align="center"><img src="brand/specs.svg" alt="Node.js 24+ · Cloudflare Workers · 23 个 MCP 工具 · OAuth · MITNC 1.0" width="512"></p>
+<p align="center"><img src="brand/specs.svg" alt="Node.js 24+ · Cloudflare Workers · 29 个 MCP 工具 · OAuth · MITNC 1.0" width="512"></p>
 
 **把文件留在自己的 Cloudflare 账号里。** 上传一份 PDF，给客户发一张带二维码的分享卡。把博客配图放到图床，复制 Markdown 就能引用。也可以让常用的 AI 客户端帮你查找文件、整理目录、撤销分享。
 
@@ -50,7 +50,7 @@
 | --- | --- |
 | 暂时没有 Cloudflare 账号 | 本地试用只需 Node.js 24+、npm 和浏览器 |
 | 已有账号，没有自己的域名 | 开通 R2 和 workers.dev 子域，选择向导的第 1 项 |
-| 已有可用域名 | 选择第 2 项。需要静态 HTML 预览时，另备独立主机名 |
+| 已有可用域名 | 选择第 2 项。普通网页分享可用主站。管理员独立预览另需一个主机名 |
 | 想让 Agent 配置 | 复制[分阶段提示词](docs/AGENT-DEPLOY.md)，先核对本地计划和云端权限 |
 | 已有文件、桶或工作台 | 先看[备份、升级与回退](docs/OPERATIONS.md)，避免重复初始化 |
 
@@ -88,6 +88,12 @@ npm run setup -- launch
 - **批量管理**　每页 40 项。选择范围限当前页，筛选与排序覆盖整个结果集。支持批量移动、标签、下载、分享和删除，目录操作需把后代计入 40 项上限。
 - **删除与恢复**　网页回收站没有自动过期，仍占用存储空间。覆盖写入、原删除 API 和 MCP 删除绕过回收站。常规备份不含回收站，先恢复想保留的文件。
 
+## 把同一篇文章发给人和 Agent
+
+发送 `/s/课程/讲义.html`，读者点开就能在原地址看课件。也可以设置 `/p/ai-course` 这样的短链，或者把固定地址印在分享卡上。改名或移动文件后，两种短链都能继续使用。右上角「•••」提供纯文本阅读、文件详情和按权限开放的下载入口。
+
+点「复制给 Agent」可带上轻量 Markdown 链接和自定义附言。公开且允许下载的分享支持直接读取 `/p/ai-course.md`、`.txt`、`.json`，访客无需管理员账号。提取码、有效期与撤销状态对所有格式生效。[查看阅读格式与升级步骤](INSTALL.md#网页与-agent-阅读)
+
 ## 接入 MCP
 
 在「MCP 与 OAuth 接入」选择客户端，复制当前实例的命令。优先用 OAuth，确认应用名、回调地址与权限。你可以在同一页吊销授权。以 Codex 为例，将示例主机换成自己的域名。
@@ -96,9 +102,10 @@ npm run setup -- launch
 codex mcp add acks_space --url https://workspace.example.org/mcp
 ```
 
-| 23 个工具 | 示例 |
+| 29 个工具 | 示例 |
 | --- | --- |
 | 上传 7 项 | `upload_init`、`upload_chunk`、`upload_finish` |
+| 阅读与发布 6 项 | `get_markdown`、`read_share`、`publish_page` |
 | 查询 6 项 | `list_objects`、`search_objects`、`get_storage_stats` |
 | 管理 5 项 | `create_folder`、`move_object`、`update_tags` |
 | 链接与分享 5 项 | `get_links`、`create_share`、`revoke_share` |
@@ -109,7 +116,7 @@ codex mcp add acks_space --url https://workspace.example.org/mcp
 
 ![浏览器和 MCP 客户端经同一个 Worker 授权，文件存入私有 R2 桶，索引和权限保存在 D1](brand/zh-architecture.svg)
 
-工作台域名负责登录、管理和分享。启用独立预览后，HTML 分享链接会直接在预览域的同名路径打开，地址可复制、可刷新；有提取码时先在主站解锁。预览域用沙箱显示静态 HTML，不运行页面脚本。在主站链接后加 `?info=1` 可查看详情和下载。
+Worker 在主站先返回转义后的正文，再用隔离沙箱加载静态排版。上传的脚本和外部资源不会运行。管理员的独立预览可选。主站链接加 `?info=1` 可查看详情与下载。
 
 | 服务 | 免费用量参考 | 关注什么 |
 | --- | --- | --- |
@@ -136,7 +143,7 @@ codex mcp add acks_space --url https://workspace.example.org/mcp
 <details>
 <summary>分享失效或 HTML 只能下载</summary>
 
-检查路径是否已更改、分享是否过期或撤销、提取码是否正确。HTML 在线预览需要独立主机和预览开关。禁止直接在管理员主域打开上传的网页。
+检查路径是否已更改、分享是否过期或撤销、提取码是否正确。请使用 20 MiB 以内的自包含 HTML。排版加载失败时仍可看正文。向 Agent 提供链接前请检查下载和提取权限。
 
 </details>
 <details>

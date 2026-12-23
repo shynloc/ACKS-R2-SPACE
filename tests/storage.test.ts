@@ -477,8 +477,7 @@ it("checks passwords per share, protects private keys, counts reads, rotates cre
   const result = await verify(path, password);
   expect(result.status).toBe(200);
   const header = result.headers.get("set-cookie")!;
-  for (const field of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/api/public/shares/"])
-    expect(header).toContain(field);
+  for (const field of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/"]) expect(header).toContain(field);
   const headers = { cookie: header.split(";")[0] };
   await put("files/other");
   const other = await createLink("files/other", { password });
@@ -899,7 +898,7 @@ it("supports standard token revocation and owner revocation of the whole client"
     ).toBe(400);
   }
 });
-it("runs the 23-tool catalog through Streamable HTTP and enforces PAT boundaries", async () => {
+it("runs the 29-tool catalog through Streamable HTTP and enforces PAT boundaries", async () => {
   const issue = await request("/api/access/pats", {
     method: "POST",
     body: JSON.stringify({ name: "test" }),
@@ -918,7 +917,7 @@ it("runs the 23-tool catalog through Streamable HTTP and enforces PAT boundaries
   });
   expect(await init.json()).toMatchObject({ result: { capabilities: { tools: {} } } });
   const { result } = (await (await mcpCall(token)).json()) as { result: { tools: { name: string }[] } };
-  expect(result.tools).toHaveLength(23);
+  expect(result.tools).toHaveLength(29);
   expect(result.tools.map((t) => t.name).sort()).toEqual(Object.values(toolGroups).flat().sort());
   const seen = new Set<string>();
   async function call(name: string, args: object = {}, fail = false) {
@@ -940,6 +939,29 @@ it("runs the 23-tool catalog through Streamable HTTP and enforces PAT boundaries
   expect((await call("list_folders")).items).toHaveLength(1);
   expect((await call("search_objects", { keyword: "note" })).items).toHaveLength(1);
   expect((await call("get_storage_stats")).total.bytes).toBe(3);
+  expect(await call("read_file", { key, limit: 2 })).toMatchObject({ content: "ab", next_offset: 2 });
+  expect((await call("read_document", { key })).content).toBe("abc");
+  const doc = "files/readme.html";
+  const html = "<title>Article</title><h1>Intro</h1><p>One</p><h2>More</h2><p>Two</p>";
+  await put(doc, html, "text/html");
+  expect((await call("get_markdown", { key: doc, section: 1 })).content).toBe("## More\n\nTwo");
+  expect((await call("get_document_outline", { key: doc })).sections).toHaveLength(2);
+  expect((await call("publish_page", { key: doc })).published).toBe(false);
+  expect((await call("list_shares")).items).toHaveLength(0);
+  const page = await call("publish_page", { key: doc, slug: "demo", confirm: true });
+  expect(page).toMatchObject({
+    published: true,
+    url: origin + "/p/demo",
+    checks: { reader: 200, markdown: 200 },
+  });
+  expect((await call("read_share", { url: page.url })).content).toContain("## More");
+  await call("read_share", { url: "https://elsewhere.example.net/p/demo" }, true);
+  await call("publish_page", { key: doc, confirm: true }, true);
+  await call("update_share", { id: page.share_id, allowDownload: false });
+  await call("read_share", { url: page.url }, true);
+  await call("update_share", { id: page.share_id, allowDownload: true, password: "restricted" });
+  await call("read_share", { url: page.url }, true);
+  await api("objects/delete", { keys: [doc], confirm: true });
   const { share } = await call("create_share", { key });
   await call("update_share", { id: share.id, allowDownload: false });
   await call("rename_object", { key, name: "abc.txt" });
@@ -1119,14 +1141,17 @@ it("renders only live shared HTML on a clean isolated path and retains info and 
   const read = (href = url) => mf.dispatchFetch(href, { redirect: "manual" });
   for (const p of [path, "/s/" + share.id]) {
     const r = await guest(p);
-    expect(r.status).toBe(303);
-    expect(r.headers.get("location")).toBe(url);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("location")).toBeNull();
+    expect(await r.text()).toContain("课程");
+    expect((await guest(p + "?format=md")).status).toBe(403);
     expect(r.headers.get("referrer-policy")).toBe("no-referrer");
     expect(r.headers.get("cache-control")).toContain("no-store");
     expect(await (await guest(p + "?info=1")).text()).toBe("/");
     const html = await read(previewBaseUrl + p);
-    expect(await html.text()).toBe(body);
-    expect(html.headers.get("content-type")).toContain("text/html");
+    expect(html.status).toBe(303);
+    expect(html.headers.get("location")).toBe(share.url);
+    expect(html.headers.get("set-cookie")).toBeNull();
     const csp = html.headers.get("content-security-policy")!;
     for (const clause of [
       "sandbox;",
@@ -1150,7 +1175,7 @@ it("renders only live shared HTML on a clean isolated path and retains info and 
       expect(html.headers.get(header)).toContain(value);
   }
   expect((await guest("/api/public/shares/" + share.id + "/content?download=1")).status).toBe(403);
-  expect(await (await read()).text()).toBe(body);
+  expect((await read()).headers.get("location")).toBe(share.url);
   expect((await read(url + "?entry=bad")).status).toBe(404);
   await edit(share.id, { expiresAt: 1 });
   expect((await read()).status).toBe(404);
@@ -1175,59 +1200,39 @@ it("renders only live shared HTML on a clean isolated path and retains info and 
   ])
     expect((await read(previewBaseUrl + route)).status).toBe(404);
   await bucket.put(key, "changed outside app");
-  expect((await read()).status).toBe(404);
+  expect((await guest(path)).status).toBe(404);
   await api("objects/delete", { keys: [key], confirm: true });
   expect((await read()).status).toBe(404);
   await api("settings", config);
 });
-it("requires the share password before preview and invalidates tickets when access changes", async () => {
-  await api("settings", { ...config, previewBaseUrl });
+it("keeps passcodes on this host and checks the same live permission on every format", async () => {
   const key = "files/page.html";
-  await put(key, "<p>Hello</p>", "text/html");
-  const share = await createLink(key, { password: "pass", allowDownload: false });
+  await put(key, "<p>secret content</p>", "text/html");
+  const share = await createLink(key, { password: "pass", slug: "locked" });
   const path = "/api/public/shares/page.html";
-  const preview = path + "/content?preview=html";
-  expect((await guest(preview)).status).toBe(403);
-  const headers = { cookie: (await verify(path, "pass")).headers.get("set-cookie")!.split(";")[0] };
-  const ticket = async () => {
-    const r = await guest(preview, { headers });
-    expect(r.status).toBe(303);
-    return r.headers.get("location")!;
-  };
-  expect((await guest(path + "/content?download=1", { headers })).status).toBe(403);
-  const clean = previewBaseUrl + "/s/page.html";
-  const visit = (url = clean, cookie = "") =>
-    mf.dispatchFetch(url, { redirect: "manual", headers: { cookie } });
-  expect((await guest("/s/page.html")).status).toBe(200);
-  expect((await visit()).headers.get("location")).toBe(origin + "/s/page.html");
-  const once = await ticket();
-  expect(once).toMatch(/\/s\/page.html\?grant=[a-f0-9]{32}$/);
-  const redeem = await visit(once);
-  expect(redeem.status).toBe(303);
-  expect(redeem.headers.get("location")).toBe(clean);
-  const set = redeem.headers.get("set-cookie")!;
-  for (const field of ["__Host-preview_", "HttpOnly", "Secure", "SameSite=Lax", "Path=/"])
-    expect(set).toContain(field);
-  expect(set).not.toContain("Domain");
-  const access = set.split(";")[0];
-  expect((await visit(once)).status).toBe(404);
-  expect((await guest(preview + "&download=1", { headers })).status).toBe(403);
-  const stale = await ticket();
-  await db.prepare("UPDATE preview_grants SET expires_at=0").run();
-  expect((await visit(stale)).status).toBe(404);
-  expect((await visit(clean, headers.cookie)).status).toBe(303);
-  for (let i = 0; i < 2; i++) expect(await (await visit(clean, access)).text()).toBe("<p>Hello</p>");
-  const pending = await ticket();
+  const unlock = async (pass: string) => ({
+    cookie: (await verify(path, pass)).headers.get("set-cookie")!.split(";")[0],
+  });
+  const urls = ["/p/locked.md", "/p/locked.json", "/p/locked.txt", "/s/page.html?format=md"];
+  for (const u of urls) expect((await guest(u)).status).toBe(403);
+  expect(await (await guest("/p/locked")).text()).not.toContain("secret content");
+  const headers = await unlock("pass");
+  for (const u of urls) expect(await (await guest(u, { headers })).text()).toContain("secret content");
+  const frame = (cookie: string) =>
+    guest("/p/locked?format=frame", { headers: { cookie, "X-Space-Reader": "1" } });
+  expect((await frame("")).status).toBe(403);
+  expect((await frame(headers.cookie)).status).toBe(200);
   await edit(share.id, { password: "new" });
-  expect((await visit(pending)).status).toBe(404);
-  expect((await visit(clean, access)).status).toBe(303);
-  headers.cookie = (await verify(path, "new")).headers.get("set-cookie")!.split(";")[0];
-  const link = await ticket();
+  expect((await frame(headers.cookie)).status).toBe(403);
+  const next = await unlock("new");
+  await edit(share.id, { allowDownload: false });
+  for (const u of urls) expect((await guest(u, { headers: next })).status).toBe(403);
+  expect((await guest(path + "/content?download=1", { headers: next })).status).toBe(403);
+  expect(await (await guest("/p/locked", { headers: next })).text()).toContain("secret content");
   await edit(share.id, { status: "revoked" });
-  expect((await mf.dispatchFetch(link)).status).toBe(404);
-  expect((await guest(preview, { headers })).status).toBe(410);
-  await api("settings", config);
-  expect((await request("/api/preview?key=files/page.html")).status).toBe(404);
+  expect((await frame(next.cookie)).status).toBe(410);
+  await edit(share.id, { status: "active" });
+  expect((await frame(next.cookie)).status).toBe(403);
 });
 it("ends browser sessions and all OAuth and PAT access together without touching shared files", async () => {
   const key = "files/keep";
@@ -1311,15 +1316,20 @@ it("revoking a folder also stops clean previews and access to individual documen
   const preview = await guest(url + "&preview=html");
   expect(preview.status).toBe(303);
   const clean = previewBaseUrl + "/s/collection/?entry=" + info.members[0].entry;
-  expect(preview.headers.get("location")).toBe(clean);
-  expect((await guest(new URL(clean).pathname + new URL(clean).search)).headers.get("location")).toBe(clean);
-  expect(await (await mf.dispatchFetch(clean)).text()).toBe("<b>Document</b>");
+  const local = "/s/collection/?entry=" + info.members[0].entry;
+  expect(preview.headers.get("location")).toBe(local);
+  expect(await (await guest(local)).text()).toContain("Document");
+  expect(await (await guest(local + "&format=md")).text()).toContain("Document");
+  expect((await mf.dispatchFetch(clean, { redirect: "manual" })).headers.get("location")).toBe(
+    origin + local,
+  );
   expect((await mf.dispatchFetch(clean + "0")).status).toBe(404);
   expect((await mf.dispatchFetch(previewBaseUrl + "/s/collection/test.html")).status).toBe(404);
   expect((await guest(url + "&download=1")).status).toBe(200);
   await edit(share.id, { status: "revoked" });
   expect((await guest(url)).status).toBe(410);
-  expect((await mf.dispatchFetch(preview.headers.get("location")!)).status).toBe(404);
+  expect((await mf.dispatchFetch(clean)).status).toBe(404);
+  expect((await guest(local + "&format=md")).status).toBe(410);
   await api("settings", config);
 });
 
@@ -1883,16 +1893,105 @@ it("binds a protected folder preview to its selected member and rotates it after
   };
   const location = async () =>
     (await guest(path + "?entry=" + files[0].entry + "&preview=html", { headers })).headers.get("location")!;
-  const open = (href: string, cookie = "") =>
-    mf.dispatchFetch(href, { headers: { cookie }, redirect: "manual" });
-  expect((await open((await location()).replace(files[0].entry, files[1].entry))).status).toBe(404);
-  const claim = await open(await location());
-  const clean = claim.headers.get("location")!;
-  expect(clean).toBe(previewBaseUrl + "/s/class/?entry=" + files[0].entry);
-  const access = claim.headers.get("set-cookie")!.split(";")[0];
-  expect(await (await open(clean, access)).text()).toBe("A");
-  expect((await open(clean)).headers.get("location")).toBe(origin + "/s/class/?entry=" + files[0].entry);
+  const clean = await location();
+  expect(clean).toBe("/s/class/?entry=" + files[0].entry);
+  expect((await guest(clean + "&format=md")).status).toBe(403);
+  expect(await (await guest(clean + "&format=md", { headers })).text()).toBe("A");
   await edit(share.id, { members: [members[1]] });
-  expect((await open(clean, access)).status).toBe(404);
+  expect((await guest(clean + "&format=md", { headers })).status).toBe(403);
   await api("settings", config);
+});
+
+it("serves an inert first response and isolated layout without a second origin", async () => {
+  await api("settings", config);
+  const html =
+    '<title>Page</title><meta http-equiv="refresh" content="0;url=/"><h1>Course</h1><p onclick="bad()">Lesson</p><img src="https://example.net/a.png"><script>bad()</script><iframe src="/"></iframe><a href="https://example.net/docs">Docs</a>';
+  await put("files/课程.html", html, "text/html");
+  const share = await createLink("files/课程.html", {
+    slug: "course",
+    guidance: "Publishers request",
+    note: "private note",
+  });
+  const human = await guest("/p/course");
+  expect(human.headers.get("location")).toBeNull();
+  expect(human.headers.get("vary")).toContain("Accept");
+  expect(human.headers.get("link")).toContain("text/markdown");
+  const shell = await human.text();
+  expect(shell).toContain("Lesson");
+  expect(shell).not.toContain("private note");
+  expect(shell).not.toContain("bad()");
+  expect(shell).toContain("<iframe hidden sandbox=");
+  expect(shell).not.toMatch(/allow-scripts|allow-same-origin/);
+  expect((await guest("/p/course?format=frame")).status).toBe(404);
+  const frame = await guest("/p/course?format=frame", { headers: { "X-Space-Reader": "1" } });
+  expect(frame.headers.get("content-type")).toContain("text/plain");
+  const markup = await frame.text();
+  expect(markup).not.toMatch(/bad\(|onclick|<script|<iframe|refresh|a\.png/i);
+  expect(markup).toContain("https://example.net/docs");
+  expect(markup).toContain("default-src 'none'");
+  for (const [suffix, accept] of [
+    ["md", "text/markdown"],
+    ["txt", "text/plain"],
+    ["json", "application/json"],
+  ]) {
+    const r = await guest("/p/course." + suffix);
+    expect(r.headers.get("content-type")).toContain(accept);
+    const content = await r.text();
+    expect(content).toContain("Lesson");
+    expect(content).not.toMatch(/private note|Publishers request|bad\(/);
+    expect(await (await guest(new URL(share.url).pathname, { headers: { accept } })).text()).toBe(content);
+  }
+  expect((await guest("/p/course.md?section=999")).status).toBe(400);
+  expect((await guest("/api/shares/inspect?key=files%2Ftest.html")).status).toBe(401);
+  expect(await api("shares/inspect?key=" + encodeURIComponent(share.key))).toMatchObject({
+    warnings: ["external-assets", "scripts"],
+  });
+});
+it("preserves stable aliases across renames and removes every format on deletion or replacement", async () => {
+  await put("files/one.html", "<h1>Title</h1><p>First</p>");
+  const first = await createLink("files/one.html", { slug: "intro" });
+  const fixed = "/p/" + first.id.slice(0, 20);
+  await put("files/two.html", "Second");
+  await api("shares", { key: "files/two.html", slug: "intro" }, 409);
+  await api("shares", { key: "files/two.html", slug: "name.json" }, 400);
+  await api("objects/rename", { key: first.key, name: "renamed.html" });
+  expect(await (await guest(fixed + ".md")).text()).toContain("First");
+  expect(await (await guest("/p/intro.txt")).text()).toContain("First");
+  await edit(first.id, { slug: "another" });
+  expect((await guest("/p/intro")).status).toBe(404);
+  await edit(first.id, { expiresAt: 1 });
+  expect((await guest(fixed + ".txt")).status).toBe(410);
+  await edit(first.id, { expiresAt: null });
+  await put("files/renamed.html", "replacement");
+  expect((await guest(fixed)).status).toBe(404);
+  expect((await guest("/p/another.md")).status).toBe(404);
+  await createLink("files/two.html", { slug: "two" });
+  await api("objects/delete", { keys: ["files/two.html"], confirm: true });
+  expect((await guest("/p/two.json")).status).toBe(404);
+});
+
+it("caches only lightweight public text and verifies the live object before reusing it", async () => {
+  const key = "files/large.html";
+  await put(
+    key,
+    '<h1>Sample</h1><img alt="Figure" src="data:image/png;base64,' +
+      "A".repeat(355000) +
+      '"><p>After image</p>',
+    "text/html",
+  );
+  const share = await createLink(key, { slug: "sample" });
+  const result = await guest("/p/sample.md");
+  expect(await result.text()).toContain("After image");
+  const cached = await db
+    .prepare("SELECT payload FROM reader_cache WHERE share_id=?")
+    .bind(share.id)
+    .first<string>("payload");
+  expect(cached).toContain("Figure");
+  expect(cached).not.toContain("data:image");
+  expect((await guest("/p/sample.json")).status).toBe(200);
+  await bucket.put(key, "changed externally");
+  expect((await guest("/p/sample.txt")).status).toBe(404);
+  await edit(share.id, { status: "revoked" });
+  expect((await guest("/p/sample.md")).status).toBe(410);
+  expect(await db.prepare("SELECT 1 FROM reader_cache WHERE share_id=?").bind(share.id).first()).toBeNull();
 });

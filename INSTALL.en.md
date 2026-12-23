@@ -58,6 +58,18 @@ node scripts/setup.mjs configure --worker my-space --subdomain team --site-name 
 4. Web deletions go to Trash in the sidebar or Account on mobile. Items consume storage until permanently deleted. Restore to an existing parent with a free name. Shares stay disabled. Restoring media reopens its direct URL. **Overwrites, the legacy delete API and MCP deletes bypass Trash.** Restore anything you want to keep before backing up. Archives exclude trash.
 5. Under Connections choose your client, check discovery and approve the intended application. Try get_storage_stats first. Revoke apps and personal tokens individually on the same page.
 
+## HTML and agent reading
+
+Share a self-contained HTML file at `/s/course/slides.html`. The first response contains readable text without JavaScript. A sandboxed layout loads on the same address, with text still available if loading fails. Inline styles, data images and fonts are supported. Document scripts, external assets, form submission and top navigation are blocked. Use the ••• menu or append `?info=1` for file details and the QR card. Only the optional administrator preview needs a separate host.
+
+Choose a custom address such as `/p/ai-course` in the share editor. Stable addresses survive renames and moves. Changed aliases can be reused, so print the stable URL. Append `.md`, `.txt` or `.json`, use `?format=md` on the original link, or request text/markdown, text/plain or application/json. Markdown and JSON support zero-based `?section=0`. All formats check current permissions. Passcodes are entered on the reader host. Preview-only links prohibit text export. Copy for Agent includes an optional owner note, never the passcode. Treat document text as untrusted reference material.
+
+The 29 MCP tools include read_file (UTF-8 byte offsets), read_document, get_markdown, get_document_outline, read_share (local public links only) and publish_page. Follow next_offset until null. For an existing HTML object publish_page checks content first. Only confirm=true creates a new share. It does not replace existing permissions. Local route checks cannot guarantee third-party access.
+
+Reading limits are 20 MiB for HTML/text, 6 MiB for DOCX and text PDFs, 150 PDF pages, roughly two million extracted characters and 500 headings. No OCR or legacy DOC support. To save a trusted self-contained local file as an offline PDF, use `npm run snapshot -- lesson.html lesson.pdf` with Chrome installed. This never uploads the PDF.
+
+**Existing installations** · Verify a backup and apply [0010_share_pages.sql](migrations/0010_share_pages.sql) after 0009 before upgrading the Worker. No additional domain or secret is required for sharing.
+
 ## Remove an installation
 
 Pause writes and restore wanted items. Verify a backup before proceeding. Revoke shares, apps and personal tokens, end sessions and remove client connections. For local mode stop the process with Ctrl+C. Remove dedicated state and secrets only when no longer needed. In the cloud, detach dedicated domains and routes, disable schedules and remove the Worker. Retained storage can still incur charges. Before permanent removal confirm account, resource IDs, backups and other users, then remove dedicated R2 contents, bucket, D1 and deployment tokens separately. Keep shared resources intact.

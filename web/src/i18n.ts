@@ -37,6 +37,7 @@ const labels: Record<string, string> = {
   链接: "Links",
   管理: "Manage",
   查询: "Browse",
+  阅读: "Read & publish",
   上传: "Upload",
   分享: "Share",
 };
@@ -81,6 +82,7 @@ export function apiHint(code: string, hint: string) {
     header_size: "The crop exceeds 768 KiB.",
     header_source: "The original image changed. Select it again from Media.",
     header_image: "Choose an image and crop it again.",
+    slug_taken: "This short address is in use.",
     invalid_expiry: "Choose a single expiry option.",
     missing_parent: "Recreate the original parent folder first.",
     tag_limit: "Use up to 32 tags per item.",

@@ -2,7 +2,7 @@ import { tr } from "../i18n";
 import { TicketButton } from "./Ticket";
 import { displayShareUrl } from "@shared";
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Dices, Link2, LockKeyhole, X } from "lucide-react";
+import { Bot, Check, Copy, Dices, Link2, LockKeyhole, X } from "lucide-react";
 import type { Share, ShareChanges } from "@shared";
 import type { Editor, ShareTools } from "../hooks/useShares";
 import { api, dateLabel, errorText, readFolder, sizeLabel } from "../lib/storage";
@@ -22,6 +22,113 @@ export function expiryLabel(share: Share) {
     : dateLabel(share.expiresAt) +
         (share.status === "expired" ? tr(" 已过期", " Expired") : tr(" 到期", " Expires"));
 }
+function ReaderCheck({ share, tools }: { share: Share; tools: ShareTools }) {
+  const [state, setState] = useState<"waiting" | "ready" | "failed" | "restricted">("waiting");
+  const [message, setMessage] = useState("");
+  const url = share.pageUrl!;
+  useEffect(() => {
+    const controller = new AbortController();
+    const check = async () => {
+      const opts = {
+        method: "HEAD",
+        credentials: "omit" as const,
+        cache: "no-store" as const,
+        redirect: "error" as const,
+        signal: controller.signal,
+      };
+      const [human, machine] = await Promise.all([fetch(url, opts), fetch(url + ".md", opts)]);
+      const restricted = share.requiresPassword || !share.allowDownload;
+      if (
+        !human.ok ||
+        !human.headers.get("content-type")?.includes("text/html") ||
+        (restricted
+          ? machine.status !== 403
+          : !machine.ok || !machine.headers.get("content-type")?.includes("text/markdown"))
+      )
+        throw Error();
+      setState(restricted ? "restricted" : "ready");
+    };
+    check().catch(() => {
+      if (!controller.signal.aborted) setState("failed");
+    });
+    return () => controller.abort();
+  }, [share, url]);
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setMessage(tr("已复制", "Copied"));
+    } catch (e) {
+      tools.notify(errorText(e), true);
+    }
+  }
+  return (
+    <section className="reader-links">
+      <div className="reader-heading">
+        <strong>{tr("阅读短链", "Reading link")}</strong>
+        <span role="status" data-state={state}>
+          {state === "waiting"
+            ? tr("检查中…", "Checking…")
+            : state === "ready"
+              ? tr("网页与 Markdown 可读", "Web & Markdown ready")
+              : state === "restricted"
+                ? tr("已验证访问限制", "Access restrictions verified")
+                : tr("未通过读取检查", "Read check failed")}
+        </span>
+      </div>
+      <div className="short-address">
+        <a href={url} target="_blank" rel="noreferrer">
+          {url}
+        </a>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={tr("复制阅读短链", "Copy reading link")}
+          onClick={() => void copy(url)}
+        >
+          <Copy />
+        </button>
+      </div>
+      {share.stableUrl !== url && (
+        <button className="stable" onClick={() => void copy(share.stableUrl!)}>
+          {tr("复制固定地址", "Copy permanent URL")}
+        </button>
+      )}
+      {share.allowDownload && (
+        <>
+          <div className="reader-formats">
+            {["md", "txt", "json"].map((ext, i) => (
+              <button type="button" key={ext} onClick={() => void copy(url + "." + ext)}>
+                {["Markdown", "TXT", "JSON"][i]}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="secondary for-agent" onClick={() => void tools.copyAgent(share)}>
+            <Bot />
+            {tr("复制给 Agent", "Copy for Agent")}
+          </button>
+        </>
+      )}
+      {message && <small role="status">{message}</small>}
+    </section>
+  );
+}
+type Preflight = { characters: number; sections: number; warnings: string[] };
+function usePreflight(key: string, enabled: boolean) {
+  const [result, setResult] = useState<Preflight>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    api<Preflight>("shares/inspect?key=" + encodeURIComponent(key), { signal: controller.signal })
+      .then(setResult)
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(errorText(e));
+      });
+    return () => controller.abort();
+  }, [key, enabled]);
+  return { result, error };
+}
+
 export function CopyLinks({ share, tools }: { share: Share; tools: ShareTools }) {
   return (
     <div className="copy-shares">
@@ -57,6 +164,12 @@ export function ShareDialog({
   const [protect, setProtect] = useState(!!share?.requiresPassword || !!target.copyOnly);
   const [password, setPassword] = useState("");
   const [download, setDownload] = useState(share?.allowDownload ?? true);
+  const [slug, setSlug] = useState(share?.slug ?? "");
+  const [guidance, setGuidance] = useState(share?.guidance ?? "");
+  const canRead =
+    /\.(html?|md|markdown|txt|csv|json|log|xml|ya?ml|pdf|docx)$/i.test(target.name) &&
+    !target.key.endsWith("/");
+  const inspect = usePreflight(target.key, canRead && !target.copyOnly);
   const [note, setNote] = useState(share?.note ?? "");
   const [error, setError] = useState("");
   const folder = target.key.endsWith("/");
@@ -115,6 +228,10 @@ export function ShareDialog({
         return;
       }
       const changes: ShareChanges = { allowDownload: download, note };
+      if (canRead) {
+        if (slug.trim() !== (share?.slug ?? "")) changes.slug = slug.trim() || null;
+        if (guidance !== (share?.guidance ?? "")) changes.guidance = guidance;
+      }
       if (folder && (!share || selectionChanged)) {
         changes.members = files
           ?.filter((f) => selected.includes(f.key))
@@ -184,6 +301,7 @@ export function ShareDialog({
               {tr("提取码", "Passcode")} <b className="mono">{password}</b>
             </p>
           )}
+          {result.pageUrl && result.status === "active" && <ReaderCheck share={result} tools={tools} />}
           <CopyLinks share={result} tools={tools} />
           <button className="primary" onClick={close}>
             <Check />
@@ -334,6 +452,71 @@ export function ShareDialog({
                     "Visitors may still save content they can preview.",
                   )}
                 </small>
+              )}
+              {canRead && (
+                <section className="reading-controls">
+                  <strong>{tr("阅读与 Agent", "Reader & agents")}</strong>
+                  <small role="status">
+                    {inspect.error
+                      ? tr(
+                          "正文提取不可用，仍可分享原文件。",
+                          "Text unavailable. Original file sharing is still available.",
+                        )
+                      : !inspect.result
+                        ? tr("正在检查正文…", "Checking content…")
+                        : inspect.result.characters
+                          ? tr("正文已提取 · ", "Extracted · ") +
+                            inspect.result.characters +
+                            tr(" 字符 · ", " characters · ") +
+                            inspect.result.sections +
+                            tr(" 个标题", " headings")
+                          : tr("未提取到文字，请检查内容。", "No text extracted. Check your document.")}
+                  </small>
+                  {!!inspect.result?.warnings.some((w) => w !== "no-text") && (
+                    <small>
+                      {tr(
+                        "检测到脚本或外部资源。阅读页只显示静态内容。",
+                        "Scripts or external resources detected. The reader displays static content only.",
+                      )}
+                    </small>
+                  )}
+                  <details open={!!share?.slug || !!share?.guidance}>
+                    <summary>{tr("自定义短链与 Agent 附言", "Customize URL and agent note")}</summary>
+                    <label className="share-note">
+                      {tr("自定义短链 · 留空自动生成", "Custom link · optional")}
+                      <span className="alias-input">
+                        <span>/p/</span>
+                        <input
+                          aria-label={tr("短链名称", "Short name")}
+                          value={slug}
+                          placeholder="ai-course"
+                          maxLength={60}
+                          pattern="[a-z0-9][a-z0-9_\x2d]{2,59}"
+                          onChange={(e) => setSlug(e.target.value.toLowerCase())}
+                        />
+                      </span>
+                    </label>
+                    <small>
+                      {tr(
+                        "3–60 位小写字母、数字、短横线或下划线，以字母或数字开头。",
+                        "3–60 lowercase letters, digits, hyphens or underscores. Start with a letter or digit.",
+                      )}
+                    </small>
+                    <label className="share-note">
+                      {tr("给 Agent 的附言", "Note for agents")}
+                      <textarea
+                        value={guidance}
+                        onChange={(e) => setGuidance(e.target.value)}
+                        maxLength={1200}
+                        rows={3}
+                        placeholder={tr(
+                          "随「复制给 Agent」发送，请勿填写密码。",
+                          "Included in Copy for Agent. Never enter secrets.",
+                        )}
+                      />
+                    </label>
+                  </details>
+                </section>
               )}
               <label className="share-note">
                 {tr("备注", "Note")}

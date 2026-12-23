@@ -638,3 +638,105 @@ button.share-status:hover,
   margin-bottom: 10px;
   color: var(--accent-link);
 }
+
+.reader-links,
+.reading-controls {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 15px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  border: 1px solid var(--line);
+}
+.reader-heading,
+.short-address,
+.reader-formats,
+.alias-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reader-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.reader-heading span {
+  color: var(--quiet);
+  font-size: 12px;
+}
+.reader-heading [data-state="ready"] {
+  color: var(--success);
+}
+.reader-heading [data-state="failed"] {
+  color: var(--danger);
+}
+.short-address {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.short-address a {
+  padding: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.reader-formats button,
+.reader-links .stable {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-height: 40px;
+  flex: 1;
+  padding: 0 8px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.reader-links .for-agent {
+  background: light-dark(#123cb8, #bcd0ff);
+  color: light-dark(white, #101012);
+  min-height: 46px;
+  border-radius: 24px;
+}
+.reading-controls summary {
+  cursor: pointer;
+  color: var(--accent-link);
+  font-weight: 550;
+  line-height: 36px;
+}
+.reading-controls label {
+  margin: 10px 0 5px;
+}
+.reading-controls small {
+  color: var(--quiet);
+  display: block;
+}
+.reading-controls textarea,
+.alias-input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: 12px;
+  font: inherit;
+}
+.alias-input span {
+  color: var(--quiet);
+}
+.alias-input input {
+  min-width: 0;
+  flex: 1;
+}
+@media (max-width: 420px) {
+  .reading-controls,
+  .reader-links {
+    padding: 12px;
+  }
+  .reader-formats button {
+    padding: 0 5px;
+  }
+  .reading-controls textarea {
+    font-size: 16px;
+  }
+}

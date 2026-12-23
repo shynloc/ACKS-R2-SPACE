@@ -2,7 +2,7 @@
 
 ![ACKS R2 SPACE · Private files. Public media. Links you can revoke.](brand/en-cover.png)
 
-<p align="center"><img src="brand/specs.svg" alt="Node.js 24+ · Cloudflare Workers · 23 MCP tools · OAuth · MITNC 1.0" width="512"></p>
+<p align="center"><img src="brand/specs.svg" alt="Node.js 24+ · Cloudflare Workers · 29 MCP tools · OAuth · MITNC 1.0" width="512"></p>
 
 **Keep files in your own Cloudflare account.** Send a client a QR card for a PDF, copy a Markdown image link for a blog post, or ask your AI client to find a document, organize a folder or revoke a share.
 
@@ -50,7 +50,7 @@
 | --- | --- |
 | No Cloudflare account | Try it locally with Node.js 24+, npm and a browser |
 | An account but no domain | Activate R2, choose a workers.dev subdomain and select option 1 in the wizard |
-| Your own domain | Use option 2. Reserve a second hostname for optional static HTML preview |
+| Your own domain | Use option 2. A second hostname is optional for administrator previews |
 | An agent will set it up | Use the [deployment prompts](docs/AGENT-DEPLOY.md) and approve a plan before provisioning |
 | Existing files, bucket or installation | Start with [backup, upgrade and rollback](docs/OPERATIONS.md#english) before changing bindings |
 
@@ -88,6 +88,12 @@ Sign in, check Settings and run `npm run doctor -- https://YOUR-HOST`. If setup 
 - **Batch actions.** Pages hold 40 items. Selection stays on one page. Filters and sorting cover the whole result set. Move, tag, download, share or delete in batches. Folder operations count descendants toward the limit of 40.
 - **Recovery.** Web deletions stay in Trash and consume storage until permanent removal. Overwrites, the original delete API and MCP deletes bypass Trash. Restore wanted items before backing up. Archives exclude Trash.
 
+## One page for readers and agents
+
+Share `/s/course/slides.html` to open a self-contained presentation on the same host. Set a memorable alias such as `/p/ai-course` or print the stable URL on a card. Both survive a rename. The ••• menu switches to a text view and opens details and permitted downloads.
+
+Choose **Copy for Agent** to include a lightweight Markdown URL and an optional note. For public, downloadable shares, try `/p/ai-course.md`, `.txt` or `.json` without an administrator account. Passcodes and expiry still apply. [Reader formats and upgrade steps](INSTALL.en.md#html-and-agent-reading)
+
 ## Connect an MCP client
 
 In Connections, select the client and copy your instance's command. Prefer OAuth and review the app, callback and permissions. You can revoke access in the same panel. For Codex, replace the sample host below with your own.
@@ -96,9 +102,10 @@ In Connections, select the client and copy your instance's command. Prefer OAuth
 codex mcp add acks_space --url https://workspace.example.org/mcp
 ```
 
-| 23 tools | Examples |
+| 29 tools | Examples |
 | --- | --- |
 | 7 upload tools | `upload_init`, `upload_chunk`, `upload_finish` |
+| 6 reading and publishing tools | `get_markdown`, `read_share`, `publish_page` |
 | 6 queries | `list_objects`, `search_objects`, `get_storage_stats` |
 | 5 management tools | `create_folder`, `move_object`, `update_tags` |
 | 5 link and sharing tools | `get_links`, `create_share`, `revoke_share` |
@@ -109,7 +116,7 @@ Try asking “Use only get_storage_stats. How much space do my documents and med
 
 ![The browser and MCP clients use one Worker. R2 stores bytes and D1 stores metadata and grants.](brand/en-architecture.svg)
 
-The main origin handles sign-in, management and sharing. With isolated preview enabled, an HTML share link opens the page directly on the matching path of the preview origin, and that address can be copied and refreshed. Passcodes are entered on the main origin first. The preview origin shows static HTML in a sandbox with scripts disabled. Add `?info=1` to the main-origin link for details and downloads.
+The Worker serves escaped text first, then loads the static layout in a sandbox on the same URL. Uploaded scripts and external assets are blocked. The optional administrator preview uses a separate host. Append `?info=1` to the workspace link for details.
 
 | Service | Free allowance reference | What to watch |
 | --- | --- | --- |
@@ -136,7 +143,7 @@ Choose the original local file in the queue. Restart the upload if the contents 
 <details>
 <summary>Why does my share fail, or why does HTML download?</summary>
 
-Check the path, expiry, revocation and passcode. Inline HTML requires the preview switch and an independent hostname. Keep uploaded pages off the administrator origin.
+Check the path, expiry, revocation and passcode. Use a self-contained HTML file up to 20 MiB. If the layout fails to load, the text remains available. Check the export policy before sending an agent link.
 
 </details>
 <details>

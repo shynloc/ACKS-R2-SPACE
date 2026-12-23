@@ -242,11 +242,72 @@ async function oauth(origin, page) {
       new StreamableHTTPClientTransport(new URL(resource), { requestInit: { headers, redirect: "error" } }),
     );
     const { tools } = await client.listTools();
-    assert.equal(new Set(tools.map((t) => t.name)).size, 23);
+    assert.equal(new Set(tools.map((t) => t.name)).size, 29);
     const stats = await client.callTool({ name: "get_storage_stats", arguments: {} });
     assert(!stats.isError);
     const totals = JSON.parse(stats.content[0].text).total;
     assert.deepEqual(totals, { count: 1, bytes: bytes.length });
+    // A real SDK client reads the same content as an unauthenticated browser.
+    // Inputs stay in the disposable loopback instance. Do not log titles or URLs.
+    step = "reader-upload";
+    const key = "files/reader-sample.html";
+    const fixture = process.env.ACKS_READER_FIXTURE;
+    const content = fixture
+      ? readFileSync(fixture)
+      : Buffer.from("<h1>Workshop</h1><p>Reader check</p><script>throw new Error()</script>");
+    const uploaded = await page.request.put(origin + "/api/objects?key=" + encodeURIComponent(key), {
+      headers: { origin, "content-type": "text/html" },
+      data: content,
+    });
+    assert.equal(uploaded.status(), 200);
+    const call = async (name, args) => {
+      const reply = await client.callTool({ name, arguments: args });
+      assert(!reply.isError, name);
+      return JSON.parse(reply.content[0].text);
+    };
+    step = "reader-preflight";
+    const draft = await call("publish_page", { key });
+    assert(!draft.published && draft.preflight.characters > 0);
+    step = "reader-publish";
+    const published = await call("publish_page", { key, slug: "reader-sample", confirm: true });
+    assert.equal(published.url, origin + "/p/reader-sample");
+    assert.equal(published.checks.markdown, 200);
+    step = "reader-mcp";
+    const outline = await call("get_document_outline", { key });
+    const doc = await call("get_markdown", { key, limit: 24000 });
+    assert(doc.content.length > 0 && !doc.content.includes("data:image/"));
+    const shared = await call("read_share", { url: published.url, limit: 24000 });
+    assert.equal(shared.content, doc.content);
+    step = "reader-anonymous";
+    const md = await fetch(published.markdown, { redirect: "error" });
+    assert.equal(md.status, 200);
+    const fullText = await md.text();
+    assert(fullText.startsWith(doc.content));
+    if (!fixture) assert(fullText.includes("Reader check"));
+    const publicPage = await fetch(published.url, { redirect: "error" });
+    assert.equal(publicPage.status, 200);
+    assert((await publicPage.text()).includes("<article>"));
+    console.log(
+      "Local reader verified",
+      JSON.stringify({
+        sourceBytes: content.length,
+        markdownBytes: Buffer.byteLength(fullText),
+        headings: outline.sections.length,
+        complete: doc.next_offset === null && doc.content === fullText,
+      }),
+    );
+    step = "reader-cleanup";
+    await call("revoke_share", { id: published.share_id });
+    assert.equal((await fetch(published.markdown)).status, 410);
+    assert.equal(
+      (
+        await page.request.post(origin + "/api/objects/delete", {
+          headers: { origin },
+          data: { keys: [key], confirm: true },
+        })
+      ).status(),
+      200,
+    );
   } finally {
     await client.close();
   }
@@ -512,7 +573,7 @@ const result = {
   format: "acks-local-acceptance/1",
   passed: stages,
   stoppedAt: process.exitCode ? stage : null,
-  tools: stages.includes("oauth-mcp-revocation") ? 23 : null,
+  tools: stages.includes("oauth-mcp-revocation") ? 29 : null,
 };
 console.log(JSON.stringify(result));
 if (process.argv[2] === "--report") {

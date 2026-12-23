@@ -10,7 +10,8 @@ import {
   sharedMembers,
   htmlTarget,
 } from "./shareAccess";
-import { sharePreview, htmlEnabled } from "./preview";
+import { isHtml, readable, withinLimit, readDocument, type Source } from "./documents";
+import { readerFailure, pageUrl, outputFormat, stable, resolveLink, reader } from "./reader";
 import type { SiteBrand } from "../../shared/src/setup";
 import { encodeSharePath } from "../../shared/src/sharePath";
 import { Hono, type Context } from "hono";
@@ -31,6 +32,15 @@ const fields = z.strictObject({
   expiresInDays: z.union([z.literal(1), z.literal(7), z.literal(30)]).optional(),
   allowDownload: z.boolean().optional(),
   note: z.string().trim().max(500).optional(),
+  guidance: z.string().trim().max(1200).optional(),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9_-]{2,59}$/)
+    .refine((v) => !/^[a-f0-9]{20}$/.test(v))
+    .nullable()
+    .optional(),
 });
 export const shareFields = fields.shape;
 export const memberSelection = z
@@ -69,6 +79,14 @@ function admin(env: Env, row: Row): Share {
   return {
     ...safeFile(row),
     id: row.id,
+    ...(row.kind === "file" && readable(row.name) && withinLimit(row)
+      ? {
+          pageUrl: pageUrl(env, row),
+          stableUrl: env.PUBLIC_BASE_URL + "/p/" + stable(row.id),
+          slug: row.slug || undefined,
+          guidance: row.guidance || undefined,
+        }
+      : {}),
     key: row.object_key,
     url: env.PUBLIC_BASE_URL + "/s/" + encodeSharePath(row.object_key.slice(env.FILES_PREFIX.length)),
     status: status(row),
@@ -86,7 +104,7 @@ function grant(c: Context<Bindings>, id: string, value: string, end: number) {
     httpOnly: true,
     secure: true,
     sameSite: "Lax",
-    path: apiPrefix,
+    path: "/",
     maxAge: Math.max(0, end - now()),
   });
 }
@@ -139,6 +157,22 @@ async function memberStatements(
     ).bind(id, json),
   ];
 }
+shares.get("/api/shares/inspect", async (c) => {
+  const s = new Storage(c.env);
+  const key = c.req.query("key") ?? "";
+  if (s.file(key) !== "files") throw missing();
+  const item = await s.db
+    .prepare("SELECT key AS object_key,name,size,etag FROM objects WHERE key=? AND is_folder=0")
+    .bind(key)
+    .first<Source>();
+  if (!item) throw missing();
+  try {
+    const doc = await readDocument(s, item);
+    return c.json({ characters: doc.text.length, sections: doc.outline.length, warnings: doc.warnings });
+  } finally {
+    await s.flushUsage();
+  }
+});
 shares.get("/api/shares/:id/members", async (c) => {
   const share = await lookup(c.env, c.req.param("id"));
   if (share.kind !== "folder") throw missing();
@@ -147,6 +181,30 @@ shares.get("/api/shares/:id/members", async (c) => {
     .all<{ object_key: string }>();
   return c.json({ keys: results.map((m) => m.object_key) });
 });
+
+async function pageSettings(env: Env, id: string, key: string, data: z.infer<typeof patch>) {
+  if (data.slug === undefined && data.guidance === undefined) return [];
+  if (!readable(key)) throw new StorageError(400, "unsupported_page", "此类型不支持阅读链接。");
+  if (
+    data.slug &&
+    (await env.DB.prepare("SELECT 1 FROM share_pages WHERE slug=? AND share_id<>?")
+      .bind(data.slug, id)
+      .first())
+  )
+    throw new StorageError(409, "slug_taken", "短链已被占用，请换一个。");
+  return [
+    env.DB.prepare(
+      `INSERT INTO share_pages(share_id,slug,guidance) VALUES(?,?,?)
+ ON CONFLICT(share_id) DO UPDATE SET slug=CASE WHEN ? THEN excluded.slug ELSE slug END,guidance=CASE WHEN ? THEN excluded.guidance ELSE guidance END`,
+    ).bind(
+      id,
+      data.slug ?? null,
+      data.guidance ?? "",
+      Number(data.slug !== undefined),
+      Number(data.guidance !== undefined),
+    ),
+  ];
+}
 
 async function updateShare(env: Env, row: Row, data: z.infer<typeof patch>) {
   const id = row.id;
@@ -171,6 +229,8 @@ async function updateShare(env: Env, row: Row, data: z.infer<typeof patch>) {
       rotate ? token() : row.unlock_version,
       id,
     ),
+    env.DB.prepare("DELETE FROM reader_cache WHERE share_id=?").bind(id),
+    ...(await pageSettings(env, id, row.object_key, data)),
     ...(await memberStatements(env, id, row.object_key, data.members)),
   ]);
 }
@@ -190,6 +250,14 @@ shares.post("/api/shares", limit, async (c) => {
         .first())
     )
       throw missing();
+    if (
+      c.req.header("if-match") &&
+      !(await s.db
+        .prepare("SELECT 1 FROM objects WHERE key=? AND etag=?")
+        .bind(data.key, c.req.header("if-match"))
+        .first())
+    )
+      throw new StorageError(412, "file_changed", "文件已更新，请重新检查。");
     // Serialize the existence check and insert with relocations/deletes.
     const existing = await s.db
       .prepare(select + " AND s.object_key=?")
@@ -223,6 +291,7 @@ shares.post("/api/shares", limit, async (c) => {
       s.db
         .prepare("INSERT INTO share_options(share_id,allow_download,note,unlock_version) VALUES(?,?,?,?)")
         .bind(id, Number(data.allowDownload ?? true), data.note ?? "", token()),
+      ...(await pageSettings(env, id, data.key, data)),
       ...(await memberStatements(env, id, data.key, data.members)),
     ]);
     return c.json({ ok: true, share: admin(env, await lookup(env, id)) }, 201);
@@ -271,19 +340,31 @@ shares.delete("/api/shares/:id", async (c) => {
   return c.json({ ok: true });
 });
 
-shares.get("/s/*", async (c) => {
+shares.on("GET", ["/s/*", "/p/*"], async (c) => {
   const url = new URL(c.req.url);
-  const row = await resolvePath(c.env, url.pathname.slice(3));
-  if (
-    row &&
-    status(row) === "active" &&
-    !row.password_hash &&
-    url.searchParams.get("info") !== "1" &&
-    c.env.HTML_PREVIEW_ENABLED === "true"
-  ) {
-    const target = await htmlTarget(c.env, row, url.searchParams.get("entry"));
-    if (target && htmlEnabled(c.env, target.object_key))
-      return c.redirect(await sharePreview(c.env, target), 303);
+  const row = await resolveLink(c.env, url);
+  const short = url.pathname.startsWith("/p/");
+  const info = url.searchParams.get("info") === "1";
+  const format = outputFormat(url, c.req.header("accept"));
+  try {
+    if (short && info && row && format === "html")
+      return c.redirect(
+        "/s/" + encodeSharePath(row.object_key.slice(c.env.FILES_PREFIX.length)) + "?info=1",
+        303,
+      );
+    if (short || (!info && format !== "html")) {
+      const item = active(row);
+      if (!readable(item.name) && item.kind === "file") throw missing();
+      return reader(c.env, c.req.raw, item, await unlocked(c, item));
+    }
+    if (row && !info && status(row) === "active") {
+      const target = await htmlTarget(c.env, row, url.searchParams.get("entry"));
+      if (target && isHtml(target.name) && withinLimit(target))
+        return reader(c.env, c.req.raw, row, await unlocked(c, row));
+    }
+  } catch (error) {
+    if (error instanceof StorageError && format === "html") return readerFailure(c.req.raw, error);
+    throw error;
   }
   if (!c.env.ASSETS) return c.notFound();
   const asset = await c.env.ASSETS.fetch(new Request(new URL("/", url), { method: c.req.method }));
@@ -348,7 +429,7 @@ shares.get("/api/public/shares/*", async (c) => {
         members: files.map((file) => ({
           ...safeFile(file),
           entry: file.member_id,
-          htmlPreview: htmlEnabled(c.env, file.object_key),
+          htmlPreview: isHtml(file.name) && withinLimit(file),
         })),
       });
     }
@@ -357,7 +438,9 @@ shares.get("/api/public/shares/*", async (c) => {
     return c.json({
       ok: true,
       ...safeFile(row),
-      htmlPreview: htmlEnabled(c.env, row.object_key),
+      stableUrl:
+        isHtml(row.name) && withinLimit(row) ? c.env.PUBLIC_BASE_URL + "/p/" + stable(row.id) : undefined,
+      htmlPreview: isHtml(row.name) && withinLimit(row),
       brand: c.var.brand,
       unlocked: allowed,
     });
@@ -369,8 +452,18 @@ shares.get("/api/public/shares/*", async (c) => {
 });
 
 async function shareContent(c: Context<Bindings>, row: Row) {
-  if (c.req.query("preview") === "html" && c.req.query("download") !== "1")
-    return c.redirect(await sharePreview(c.env, row), 303);
+  if (c.req.query("preview") === "html" && c.req.query("download") !== "1") {
+    if (!isHtml(row.name)) throw missing();
+    const path = row.member_id
+      ? row.object_key.slice(0, row.object_key.lastIndexOf("/") + 1)
+      : row.object_key;
+    return c.redirect(
+      "/s/" +
+        encodeSharePath(path.slice(c.env.FILES_PREFIX.length)) +
+        (row.member_id ? "?entry=" + row.member_id : ""),
+      303,
+    );
+  }
   const download = c.req.query("download") === "1" || !safeFile(row).canPreview;
   if (download && !row.allow_download) throw new StorageError(403, "download_disabled", "分享者未开放下载。");
   const s = new Storage(c.env);

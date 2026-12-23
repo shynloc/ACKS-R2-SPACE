@@ -13,6 +13,10 @@ hermes mcp add acks_space --url https://workspace.example.org/mcp --auth oauth
 grok mcp add --transport http acks_space https://workspace.example.org/mcp
 ```
 
+下面保留旧版本的客户端实测记录。当前目录共 29 项。本地 OAuth SDK 验收会比对授权读取与匿名 Markdown 的内容。可用 `npm run test:acceptance` 复验。
+
+The client matrix below records earlier versions. The current catalog has 29 tools. Local OAuth SDK acceptance compares authenticated reads with anonymous Markdown. Run `npm run test:acceptance` to repeat the check.
+
 | 客户端 / Client | 通过的本地检查 / Verified locally | 未覆盖 / Untested |
 |---|---|---|
 | [Codex CLI](https://developers.openai.com/codex/mcp/) 0.163.0 | 独立配置，OAuth 动态注册、登录、发现和调用 23 项。Isolated OAuth DCR, sign-in and all 23 tool calls | 外部公网账号 / Public deployment |
@@ -42,11 +46,12 @@ Prefer OAuth. If needed, run `codex mcp login acks_space` or choose the server i
 >
 > Create a text sample inside my designated empty test folder, read it back and add a tag. Stop before sharing. Do not overwrite or delete files.
 
-## 23 个工具 · Complete catalog
+## 29 个工具 · Complete catalog
 
 | 类别 / Group | 工具 / Tools |
 | --- | --- |
 | 上传 / Upload | `upload_from_url`, `upload_batch_urls`, `upload_from_base64`, `upload_init`, `upload_chunk`, `upload_finish`, `upload_abort` |
+| 阅读与发布 / Read and publish | `read_file`, `read_document`, `get_markdown`, `read_share`, `get_document_outline`, `publish_page` |
 | 查询 / Browse | `list_objects`, `list_folders`, `search_objects`, `get_info`, `check_exists`, `get_storage_stats` |
 | 管理 / Manage | `create_folder`, `update_tags`, `rename_object`, `move_object`, `delete_objects` |
 | 链接 / Links | `get_links` |

@@ -52,7 +52,7 @@ function TicketDialog({ url, leaving, close }: { url: string; leaving: boolean; 
           data.hint ? apiHint(data.code, data.hint) : tr("分享已失效。", "This share is unavailable."),
         );
       const info: VisitorInfo = data;
-      const file = await renderTicket(info, url);
+      const file = await renderTicket(info, info.stableUrl ?? url);
       if (controller.signal.aborted) return;
       src = URL.createObjectURL(file);
       setCard({ file, src });

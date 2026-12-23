@@ -114,7 +114,7 @@ beforeAll(async () => {
     note: "owner note",
     members: [{ key, etag: item.etag }],
   });
-  await admin("shares", { key, expiresInDays: 1 });
+  await admin("shares", { key, expiresInDays: 1, slug: "demo-notes", guidance: "Review first" });
   pat = (await admin("access/pats", { name: "excluded" })).token;
   guestCookie = await unlock(source, old);
   await source.BUCKET.put("_system/temp", "not exported");
@@ -216,6 +216,10 @@ it("previews changes, rejects populated targets, and restores into an isolated w
     (await dest.DB.prepare("SELECT config FROM instance_settings").first<string>("config"))!,
   );
   expect(config.siteName).toBe("Test space");
+  expect(await dest.DB.prepare("SELECT slug,guidance FROM share_pages").first()).toEqual({
+    slug: "demo-notes",
+    guidance: "Review first",
+  });
   expect(config.importHosts).toBeUndefined();
   expect(await dest.DB.prepare("SELECT tags FROM objects WHERE key=?").bind(key).first("tags")).toBe(
     '["archive"]',

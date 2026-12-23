@@ -14,6 +14,7 @@ export async function maintain(env: Env) {
     env.DB.prepare("DELETE FROM sessions WHERE revoked=1 OR expires_at<=?").bind(t),
     env.DB.prepare("DELETE FROM oauth_codes WHERE used=1 OR expires_at<=?").bind(t),
     env.DB.prepare("DELETE FROM oauth_tokens WHERE refresh_expires_at<=?").bind(t),
+    env.DB.prepare("DELETE FROM reader_cache WHERE expires_at<=?").bind(t),
     env.DB.prepare("DELETE FROM preview_grants WHERE expires_at<=?").bind(t),
   ]);
 }

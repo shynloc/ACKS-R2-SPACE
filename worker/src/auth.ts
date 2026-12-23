@@ -95,7 +95,10 @@ auth.use("*", async (c, next) => {
   if (read && (/^\/(assets|icons)\//.test(path) || path === "/manifest.webmanifest")) return next();
   if (
     (read &&
-      (path === "/api/ticket-header" || path.startsWith("/s/") || path.startsWith("/api/public/shares/"))) ||
+      (path === "/api/ticket-header" ||
+        path.startsWith("/s/") ||
+        path.startsWith("/p/") ||
+        path.startsWith("/api/public/shares/"))) ||
     (c.req.method === "POST" && path.startsWith("/api/public/shares/") && path.endsWith("/verify"))
   ) {
     await next();

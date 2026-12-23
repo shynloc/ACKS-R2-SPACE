@@ -512,7 +512,7 @@ npm run test:acceptance -- --report</pre>
             ? t("尚未导入。自动结果不改变手动记录。", "No report. Importing does not change manual results.")
             : report.stoppedAt
               ? t("演练停在", "Stopped at ") + t(...names[stages.indexOf(report.stoppedAt)])
-              : t("报告显示 9 项通过，发现 23 个工具。", "Report shows 9 checks passed and 23 tools found.");
+              : t("报告显示 9 项通过，发现 29 个工具。", "Report shows 9 checks passed and 29 tools found.");
       }
       function render() {
         document.documentElement.lang = en ? "en" : "zh-CN";
@@ -594,10 +594,10 @@ npm run test:acceptance -- --report</pre>
             n > stages.length ||
             !data.passed.every((s, i) => s === stages[i]) ||
             data.stoppedAt !== (stages[n] ?? null) ||
-            data.tools !== (n >= 6 ? 23 : null)
+            data.tools !== (n >= 6 ? 29 : null)
           )
             throw Error();
-          report = { passed: stages.slice(0, n), stoppedAt: stages[n] ?? null, tools: n >= 6 ? 23 : null };
+          report = { passed: stages.slice(0, n), stoppedAt: stages[n] ?? null, tools: n >= 6 ? 29 : null };
         } catch {
           if (id === loadId) invalid = true;
         }

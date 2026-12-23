@@ -214,7 +214,7 @@ export function Connect() {
         </button>
       </details>
       <details className="glass-chrome group">
-        <summary>{tr("MCP 工具速查 · 23 项", "MCP tool reference · 23 tools")}</summary>
+        <summary>{tr("MCP 工具速查 · 29 项", "MCP tool reference · 29 tools")}</summary>
         {Object.entries(toolGroups).map(([group, tools]) => (
           <div key={group}>
             <h2>{uiLabel(group)}</h2>

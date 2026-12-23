@@ -128,12 +128,12 @@ for (const mode of ["manual", "check"] as const) {
 }
 settings.use("*", async (c, next) => {
   if (
-    /^\/(api\/(ticket-header|objects|browse|trash|uploads|stats|meta|shares|preview|access|public\/shares)|files|media|s|mcp|authorize|token|register|revoke|\.well-known)(\/|$)/.test(
+    /^\/(api\/(ticket-header|objects|browse|trash|uploads|stats|meta|shares|preview|access|public\/shares)|files|media|s|p|mcp|authorize|token|register|revoke|\.well-known)(\/|$)/.test(
       c.req.path,
     )
   ) {
     const guest =
-      c.req.path === "/api/ticket-header" || /^\/(s|media|api\/public\/shares)\//.test(c.req.path);
+      c.req.path === "/api/ticket-header" || /^\/(p|s|media|api\/public\/shares)\//.test(c.req.path);
     const row =
       c.env.DB &&
       (await saved(c.env).catch((error) => {

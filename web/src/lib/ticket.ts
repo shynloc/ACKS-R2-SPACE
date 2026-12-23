@@ -229,7 +229,12 @@ async function header(c: Pen, url: URL, brand: VisitorInfo["brand"]) {
 
 export function ticketURL(href: string, origin: string) {
   const url = new URL(href);
-  if (!url.pathname.startsWith("/s/") || url.origin !== origin || url.username || url.password)
+  if (
+    !(/^\/s\//.test(url.pathname) || /^\/p\/[a-z0-9_-]{3,60}$/.test(url.pathname)) ||
+    url.origin !== origin ||
+    url.username ||
+    url.password
+  )
     throw new Error(tr("分享地址无效。", "Invalid share URL."));
   url.hash = "";
   url.search = "";

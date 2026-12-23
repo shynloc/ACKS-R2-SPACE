@@ -23,6 +23,7 @@
     "test:watch": "vitest",
     "db:migrate:local": "wrangler d1 migrations apply acks-r2-space --local",
     "cf:types": "wrangler types worker/worker-configuration.d.ts --strict-vars false",
+    "snapshot": "node scripts/snapshot.mjs",
     "doctor": "node scripts/doctor.mjs",
     "upgrade": "node scripts/maintenance/upgrade.mjs",
     "workspace": "node scripts/workspace.mjs",
@@ -35,11 +36,14 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "fflate": "0.8.4",
     "hono": "^5.0.4",
+    "htmlparser2": "12.0.0",
     "lucide-react": "^1.95.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8",
+    "unpdf": "3.1.0",
     "uqr": "0.1.3",
     "zod": "^4.6.7"
   },

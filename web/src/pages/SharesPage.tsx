@@ -4,6 +4,7 @@ import { displayShareUrl } from "@shared";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  Bot,
   Ban,
   Copy,
   Ellipsis,
@@ -181,6 +182,15 @@ export function SharesPage({ tools, keyword }: { tools: ShareTools; keyword: str
                       </>
                     }
                     options={[
+                      ...(active && share.pageUrl && share.allowDownload
+                        ? [
+                            {
+                              icon: Bot,
+                              label: tr("复制给 Agent", "Copy for Agent"),
+                              action: () => void tools.copyAgent(share),
+                            },
+                          ]
+                        : []),
                       { icon: Pencil, label: tr("编辑", "Edit"), action: () => tools.edit(share) },
                       {
                         icon: active ? Ban : RotateCcw,
