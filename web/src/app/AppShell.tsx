@@ -1,10 +1,10 @@
 import { tr } from "../i18n";
-import { Share2 } from "lucide-react";
+import { Share2, Bot, ExternalLink, Star, Copy } from "lucide-react";
 import { useShares } from "../hooks/useShares";
 import { ShareDialog } from "../components/ShareDialog";
 import { TrashPage } from "../pages/TrashPage";
 import { SharesPage } from "../pages/SharesPage";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useSearchParams, useNavigate } from "react-router-dom";
 import {
   Upload,
@@ -39,8 +39,12 @@ import { useTheme } from "../hooks/useTheme";
 import { useLibrary } from "../hooks/useLibrary";
 import { StoragePage, type Actions } from "../pages/StoragePage";
 import { Account } from "../pages/Account";
-import { link, type Item } from "../lib/storage";
+
+import { post, errorText, link, type Item } from "../lib/storage";
 import type { Option } from "../components/glass/Controls";
+
+const Workspace = lazy(() => import("../pages/Workspace").then((m) => ({ default: m.Workspace })));
+const Analytics = lazy(() => import("../pages/Workspace").then((m) => ({ default: m.Analytics })));
 
 function decode(segment: string) {
   try {
@@ -58,7 +62,16 @@ export function AppShell() {
   const [params] = useSearchParams();
   const keyword = params.get("keyword")?.trim() || "";
   const [page, ...path] = pathname.slice(7).split("/");
-  const scope = page === "files" || page === "media" ? page : page === "all" || !page ? "all" : null;
+  const scope =
+    page === "pages"
+      ? "files"
+      : page === "favorites"
+        ? "all"
+        : page === "files" || page === "media"
+          ? page
+          : page === "all" || !page
+            ? "all"
+            : null;
   const category = scope === "media" ? "media" : "files";
   const relative = scope && scope !== "all" && path.length ? path.filter(Boolean).map(decode).join("/") : "";
   const [revision, setRevision] = useState(0);
@@ -66,9 +79,22 @@ export function AppShell() {
   const library = useLibrary(scope, relative ? relative + "/" : "", keyword, revision, page);
   const prefix = (library.zones?.[category] || category + "/") + (relative ? relative + "/" : "");
   const [collapsed, setCollapsed] = useState(false);
-  const [views, setViews] = useState<Record<string, boolean>>({ media: true });
+  const [tasks, setTasks] = useState(0);
+  const [views, setViews] = useState<Record<string, boolean>>(() => {
+    try {
+      return { media: true, pages: true, ...JSON.parse(localStorage.getItem("space.views") || "{}") };
+    } catch {
+      return { media: true, pages: true };
+    }
+  });
   const grid = views[page] ?? false;
-  const setGrid = (grid: boolean) => setViews({ ...views, [page]: grid });
+  const setGrid = (grid: boolean) => {
+    const next = { ...views, [page]: grid };
+    setViews(next);
+    try {
+      localStorage.setItem("space.views", JSON.stringify(next));
+    } catch {}
+  };
   const [selected, setSelected] = useState<Item>();
   const [open, setOpen] = useState(false);
   const [operation, setOperation] = useState<Operation>();
@@ -92,7 +118,7 @@ export function AppShell() {
         : mobile && page === "connect"
           ? tr("接入中心", "Connections")
           : mobile && page === "files"
-            ? tr("资产", "Files")
+            ? tr("文档", "Documents")
             : mobile && page === "media"
               ? tr("图床", "Media")
               : titleForPath(pathname);
@@ -208,19 +234,76 @@ export function AppShell() {
     });
   const options: Option[] = [
     {
-      label: category === "media" ? tr("上传图片", "Upload images") : tr("上传文件", "Upload files"),
+      label:
+        category === "media"
+          ? tr("上传图片 · 公开", "Images · Public")
+          : tr("上传文件 · 私有", "Files · Private"),
       icon: Upload,
       action: pick,
     },
+    ...(!page || page === "all"
+      ? [
+          {
+            icon: Globe,
+            label: tr("前往公开图床", "Open public Media"),
+            action: () => navigate("/admin/media"),
+          },
+        ]
+      : []),
     ...secondaryOptions,
   ];
   function inspect(item: Item) {
     setSelected(item);
     setOpen(true);
   }
+  function quick(item: Item) {
+    if (item.is_folder) {
+      navigate("/admin" + item.path);
+      return;
+    }
+    if (item.category === "files" && /\.html?$/i.test(item.name)) {
+      const share = shares.byKey.get(item.key);
+      const url = share?.status === "active" ? share.url : action.preview(item);
+      if (url) {
+        window.open(url, "_blank", "noopener,noreferrer");
+        return;
+      }
+    }
+    if (item.category === "files" && /\.(pdf|txt|md)$/i.test(item.name)) {
+      const link = shares.byKey.get(item.key);
+      if (link?.status === "active") {
+        window.open(link.url, "_blank", "noopener,noreferrer");
+        return;
+      }
+    }
+    inspect(item);
+  }
+  async function star(item: Item) {
+    try {
+      await post("browse/star", { key: item.key, starred: !item.starred });
+      setSelected((prev) => (prev?.key === item.key ? { ...prev, starred: Number(!item.starred) } : prev));
+      refresh();
+      setNotice(
+        item.starred ? tr("已取消收藏", "Removed from favorites") : tr("已添加到收藏", "Added to favorites"),
+      );
+    } catch (e) {
+      setNotice(errorText(e), true);
+    }
+  }
   const action: Actions = {
+    quick,
+    star,
+    details: inspect,
+
     shares,
-    choose: (item) => (item.is_folder ? navigate("/admin" + item.path) : inspect(item)),
+    choose: (item) => {
+      if (mobile) {
+        if (item.is_folder) navigate("/admin" + item.path);
+        else inspect(item);
+      } else {
+        setSelected(item);
+      }
+    },
     preview: (item) =>
       library.stats?.html_preview_enabled ? "/api/preview?" + new URLSearchParams({ key: item.key }) : "",
     copy: async (item, format) => {
@@ -253,13 +336,45 @@ export function AppShell() {
       const options: Option[] = [
         { icon: Info, label: tr("查看详情", "Details"), action: () => inspect(item) },
       ];
+      const live = shares.byKey.get(item.key);
+      if (live?.status === "active") {
+        options.push(
+          {
+            icon: ExternalLink,
+            label: tr("以访客身份查看", "View as visitor"),
+            action: () => {
+              window.open(live.url, "_blank", "noopener,noreferrer");
+            },
+          },
+          { icon: Link2, label: tr("复制分享链接", "Copy share link"), action: () => void shares.copy(live) },
+        );
+        if (live.pageUrl && live.allowDownload)
+          options.push({
+            icon: Bot,
+            label: tr("复制给 Agent", "Copy for Agent"),
+            action: () => void shares.copyAgent(live),
+          });
+      }
+      options.push({
+        icon: Star,
+        label: item.starred ? tr("取消收藏", "Unstar") : tr("收藏", "Star"),
+        action: () => void star(item),
+      });
       if (item.category === "files")
         options.push({ icon: Share2, label: tr("分享", "Share"), action: () => shares.open(item) });
+      if (!item.is_folder && item.category === "media") {
+        for (const format of ["Markdown", "HTML"])
+          options.push({
+            icon: Copy,
+            label: tr("复制 ", "Copy ") + format,
+            action: () => action.copy(item, format),
+          });
+      }
       if (!item.is_folder) {
         if (action.preview(item) && item.category === "files" && /\.html?$/i.test(item.name))
           options.push({
             icon: Eye,
-            label: tr("预览", "Preview"),
+            label: tr("管理员预览", "Admin preview"),
             action: () => window.open(action.preview(item), "_blank", "noopener,noreferrer"),
           });
         options.push(
@@ -290,10 +405,31 @@ export function AppShell() {
   const root = "/admin" + (page ? "/" + page : "");
   const tools = { title, root, relative, options };
   if (
-    (!scope && !["trash", "shares", "connect", "usage", "me", "settings"].includes(page)) ||
+    (!scope && !["analytics", "trash", "shares", "connect", "usage", "me", "settings"].includes(page)) ||
     (!mobile && page === "me")
   )
     return <Navigate to="/admin" replace />;
+  const surface = scope && (
+    <StoragePage
+      key={pathname + search}
+      {...library}
+      clear={clear}
+      more={mobile && scope === "media" ? secondaryOptions : undefined}
+      pick={pick}
+      action={action}
+      active={selected}
+      refresh={() => {
+        clear();
+        refresh();
+      }}
+      grid={grid}
+      setGrid={setGrid}
+      keyword={keyword}
+      scope={scope}
+      home={!page}
+      searching={searching}
+    />
+  );
   return (
     <div className={"workspace" + (tablet || collapsed ? " collapsed" : "")}>
       {mobile ? (
@@ -319,8 +455,8 @@ export function AppShell() {
             prefix={
               page === "media"
                 ? tr("全部媒体", "All media")
-                : page === "files"
-                  ? tr("全部文档", "All files")
+                : page === "files" && relative
+                  ? tr("根目录", "Root")
                   : ""
             }
             grid={grid}
@@ -328,7 +464,7 @@ export function AppShell() {
             selected={!!selected}
             open={open}
             toggle={() => setOpen(!open)}
-            library={!!scope}
+            library={!!scope && !!page}
           />
         </>
       )}
@@ -341,37 +477,36 @@ export function AppShell() {
           prefix={prefix}
           notify={setNotice}
         >
-          <Scene id={pathname + search} pending={library.loading}>
-            {scope ? (
-              <StoragePage
-                key={pathname + search}
-                {...library}
-                clear={clear}
-                more={mobile && scope === "media" ? secondaryOptions : undefined}
-                pick={pick}
-                action={action}
-                active={selected}
-                refresh={() => {
-                  clear();
-                  refresh();
-                }}
-                grid={grid}
-                setGrid={setGrid}
-                keyword={keyword}
-                scope={scope}
-                home={!page}
-                searching={searching}
-              />
-            ) : page === "trash" ? (
-              <TrashPage refresh={refresh} notify={setNotice} />
-            ) : page === "shares" ? (
-              <SharesPage key={search} tools={shares} keyword={keyword} />
-            ) : page === "settings" ? (
-              <Settings embedded />
-            ) : (
-              <Account page={page} stats={library.stats} theme={theme} refresh={refresh} />
-            )}
-          </Scene>
+          <Suspense fallback={<p role="status">{tr("正在读取…", "Loading…")}</p>}>
+            <Scene id={pathname + search} pending={library.loading}>
+              {scope ? (
+                !page ? (
+                  <Workspace
+                    action={action}
+                    revision={revision}
+                    zones={library.zones}
+                    stats={library.stats}
+                    tasks={tasks}
+                    showTasks={() => queue.current?.show()}
+                  >
+                    {surface}
+                  </Workspace>
+                ) : (
+                  surface
+                )
+              ) : page === "analytics" ? (
+                <Analytics action={action} revision={revision} />
+              ) : page === "trash" ? (
+                <TrashPage refresh={refresh} notify={setNotice} />
+              ) : page === "shares" ? (
+                <SharesPage key={search} tools={shares} keyword={keyword} />
+              ) : page === "settings" ? (
+                <Settings embedded />
+              ) : (
+                <Account page={page} stats={library.stats} theme={theme} refresh={refresh} />
+              )}
+            </Scene>
+          </Suspense>
         </UploadArea>
         {inspector.shown && (
           <Inspector
@@ -414,7 +549,13 @@ export function AppShell() {
           leaving={shareDialog.leaving}
         />
       )}
-      <UploadCenter onHidden={setHiddenQueue} ref={queue} notify={setNotice} refresh={refreshAfterUpload} />
+      <UploadCenter
+        onTasks={setTasks}
+        onHidden={setHiddenQueue}
+        ref={queue}
+        notify={setNotice}
+        refresh={refreshAfterUpload}
+      />
       {notice && (
         <div
           popover="manual"

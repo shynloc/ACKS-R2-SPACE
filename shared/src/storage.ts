@@ -9,12 +9,14 @@ export interface StorageItem {
   size: number;
   etag: string | null;
   is_folder: 0 | 1;
+  starred?: number;
   count?: number;
   created_at: number;
   updated_at: number;
 }
 
 export interface ObjectPage {
+  total?: number;
   items: StorageItem[];
   cursor: string | null;
 }

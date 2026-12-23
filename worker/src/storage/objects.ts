@@ -260,6 +260,12 @@ export function relocateMany(s: Storage, plans: { from: string; to: string }[]) 
               .all<{ id: string; share_id: string; object_key: string }>()
           ).results
         : [];
+    const favorites = await s.db
+      .prepare(
+        "SELECT object_key,starred_at FROM favorites WHERE object_key IN (SELECT value FROM json_each(?))",
+      )
+      .bind(JSON.stringify(rows.map((r) => r.key)))
+      .all<{ object_key: string; starred_at: number }>();
     const copies: string[] = [];
     try {
       for (const [index, item] of moved.entries()) {
@@ -289,6 +295,20 @@ export function relocateMany(s: Storage, plans: { from: string; to: string }[]) 
           SELECT json_extract(value,'$.id'),json_extract(value,'$.share_id'),json_extract(value,'$.object_key') FROM json_each(?)`,
             )
             .bind(JSON.stringify(restored)),
+        );
+      }
+      if (favorites.results.length) {
+        const changed = new Map(rows.map((row, i) => [row.key, moved[i].key]));
+        links.push(
+          s.db
+            .prepare(
+              "INSERT INTO favorites(object_key,starred_at) SELECT json_extract(value,'$.key'),json_extract(value,'$.time') FROM json_each(?)",
+            )
+            .bind(
+              JSON.stringify(
+                favorites.results.map((f) => ({ key: changed.get(f.object_key), time: f.starred_at })),
+              ),
+            ),
         );
       }
       await s.db.batch([erase(s, rows), ...moved.map((item) => save(s, item)), ...links]);

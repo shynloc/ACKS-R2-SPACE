@@ -1,3 +1,4 @@
+import { StarButton, QuickCopy } from "../Publication";
 import { uiLabel, tr } from "../../i18n";
 import { Link } from "react-router-dom";
 import { CopyLinks, expiryLabel } from "../ShareDialog";
@@ -45,6 +46,10 @@ export function Inspector({
     <aside className="inspector solid-content" aria-label={tr("项目详情", "Item details")}>
       <header>
         <h2>{tr("详情", "Details")}</h2>
+        <div className="inspect-short">
+          <StarButton item={item} action={action} />
+          <QuickCopy item={item} action={action} />
+        </div>
         <button className="icon-btn" aria-label={tr("关闭详情", "Close details")} onClick={close}>
           <X />
         </button>
@@ -108,6 +113,14 @@ export function Inspector({
                 {expiryLabel(share)}
               </small>
               <CopyLinks share={share} tools={action.shares} />
+              <a className="guest-open" target="_blank" rel="noreferrer" href={share.url}>
+                {tr("以访客身份查看", "View as visitor")} ↗
+              </a>
+              {share.pageUrl && share.allowDownload && (
+                <button className="guest-open" onClick={() => action.shares.copyAgent(share)}>
+                  {tr("复制给 Agent", "Copy for Agent")}
+                </button>
+              )}
               <button onClick={() => action.shares.edit(share)}>{tr("编辑设置", "Edit settings")}</button>
             </>
           ) : (

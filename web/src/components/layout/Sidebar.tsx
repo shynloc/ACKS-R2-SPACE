@@ -1,6 +1,7 @@
 import { useBrand, LanguageSwitch } from "../Identity";
 import { tr } from "../../i18n";
 import { APP_DISPLAY_NAME } from "@shared";
+import { Fragment } from "react";
 import { NavLink } from "react-router-dom";
 import { PanelLeftClose, PanelLeftOpen, HardDrive, LogOut } from "lucide-react";
 import { desktopNav } from "../../app/nav";
@@ -38,10 +39,15 @@ export function Sidebar({
       </div>
       <nav aria-label={tr("主导航", "Main navigation")}>
         {desktopNav.map(({ icon: Icon, label, to }) => (
-          <NavLink key={to} to={to} end={to === "/admin"} title={label} aria-label={label}>
-            <Icon />
-            <span>{label}</span>
-          </NavLink>
+          <Fragment key={to}>
+            {to === "/admin/all" && <small>{tr("我的资产", "Library")}</small>}
+            {to === "/admin/shares" && <small>{tr("分享与发布", "Publishing")}</small>}
+            {to === "/admin/trash" && <small>{tr("管理", "Manage")}</small>}
+            <NavLink key={to} to={to} end={to === "/admin"} title={label} aria-label={label}>
+              <Icon />
+              <span>{label}</span>
+            </NavLink>
+          </Fragment>
         ))}
       </nav>
       <footer>

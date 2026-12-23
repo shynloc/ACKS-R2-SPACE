@@ -2,10 +2,14 @@
 
 ## 未发布 · Unreleased
 
+- 工作台聚合最近发布、公开图片、分享动态和待处理上传。新增网页库、收藏、跨目录索引和访问统计。The workspace now groups recent publications, public media, share activity and unfinished uploads. New Pages, Favorites, cross-folder search and Analytics views.
+- 列表增加列宽、密度、筛选、右键菜单和快捷操作。Mobile and desktop libraries add access filters, density settings for desktop, range selection and quick actions.
+- 在 0010 后先应用 `0011_workspace_views.sql`，访问趋势从此开始累计。Apply 0011 after 0010 before upgrading the Worker. Daily counters start at migration.
+
 - 实例设置可自定义分享卡头图，支持上传或从图床选图并裁剪构图。Custom share card headers from uploads or Media, with crop and positioning.
 - HTML 分享在主站直接阅读，支持固定地址、自定义短链、纯文本回退和离线 PDF 快照。HTML opens at the workspace URL with stable links, aliases, text fallback and optional offline PDF snapshots.
 - 同一份分享可提供 Markdown、TXT 和 JSON。新增六项阅读与发布工具，以及「复制给 Agent」。Markdown, TXT and JSON exports share the original permissions. Six new tools and Copy for Agent support reading and publishing.
-- 升级前先执行 `0010_share_pages.sql`。Apply this migration before publishing the updated Worker.
+- 阅读短链依赖 `0010_share_pages.sql`。Reader URLs require migration 0010.
 - 新增中英文图文指南、客户端目录、架构图和三段操作演示。New illustrated guides, client catalog, architecture and three interface demos.
 - 发行版原创部分采用 MITNC-1.0。Original material uses the source-available MITNC-1.0 license.
 - 分享列表限制超长文件名和链接宽度，常用操作保留在行内。Long share names and URLs stay inside their column. Secondary actions are grouped under More.
@@ -16,6 +20,6 @@
 - MCP 提供 29 个工具及 OAuth 和个人令牌接入。29 MCP tools with OAuth and personal tokens.
 - 部署预检、备份、恢复和对账。Deployment checks, backup, restore and reconciliation.
 
-**升级 / Upgrade**　先备份并核对目标，再按顺序应用待执行迁移至 0010。网页回收站仍占用空间且不在归档内。保留所需项目后再备份。旧删除 API、MCP 删除和覆盖会绕过回收站。
+**升级 / Upgrade**　先备份并核对目标，再按顺序应用待执行迁移至 0011。网页回收站仍占用空间且不在归档内。保留所需项目后再备份。旧删除 API、MCP 删除和覆盖会绕过回收站。
 
-Restore wanted items from Trash before backup. Verify the archive and target before applying pending migrations through 0010. Trash uses storage and is excluded from backups. The original delete API, MCP deletion and overwrites bypass Trash.
+Restore wanted items from Trash before backup. Verify the archive and target before applying pending migrations through 0011. Trash uses storage and is excluded from backups. The original delete API, MCP deletion and overwrites bypass Trash.

@@ -2,7 +2,7 @@
 
 [English](#english) · [安装与账号准备](../README.md) · [Agent 提示词](AGENT-DEPLOY.md)
 
-**验证范围**　本地 Wrangler 双实例恢复、Miniflare 权限测试和模拟云端流程。独立 Cloudflare 账号上的首次发布、远端绑定、升级、回退与套餐额度仍待验收。M11 发布前在 0009 后应用 0010_share_pages.sql。普通 HTML 分享只需主站，独立域用于可选的管理员预览。M7 未增加迁移。M8 需在 0008 后执行 0009_workspace.sql，先迁移再发布。回退时保留新增表和索引，旧版无法管理回收站。
+**验证范围**　本地 Wrangler 双实例恢复、Miniflare 权限测试和模拟云端流程。独立 Cloudflare 账号上的首次发布、远端绑定、升级、回退与套餐额度仍待验收。M12 需在 0010 后执行 0011_workspace_views.sql，新增收藏和按 UTC 日汇总的分享计数。旧备份缺省为空，回退保留新增表和触发器。M11 发布前在 0009 后应用 0010_share_pages.sql。普通 HTML 分享只需主站，独立域用于可选的管理员预览。M7 未增加迁移。M8 需在 0008 后执行 0009_workspace.sql，先迁移再发布。回退时保留新增表和索引，旧版无法管理回收站。
 
 ## 第一次部署
 
@@ -62,7 +62,7 @@ npm run workspace -- compare --local --from "$COPY"
 
 ## 在新实例演练恢复
 
-仅使用**全新、私有、离线、无并发写入**的目标。先应用 0001–0010，勿先登录或开放访问。先核对摘要、数量、容量、媒体和分享范围，再写入。
+仅使用**全新、私有、离线、无并发写入**的目标。先应用 0001–0011，勿先登录或开放访问。先核对摘要、数量、容量、媒体和分享范围，再写入。
 
 ```sh
 TARGET="$(mktemp -d)"
@@ -95,7 +95,7 @@ npm run upgrade -- --config wrangler.production.jsonc --rollback "$RECEIPT"
 
 ## English
 
-**Validation scope.** Local Wrangler and Miniflare drills passed. Cloud account inventory, provisioning, deployment and rollback were simulated. Validate remote bindings, permissions and billing in an isolated account first. Apply 0010_share_pages.sql after 0009 before the M11 Worker. Only the optional admin preview needs a separate host. M7 adds no database migration. M8 requires 0009_workspace.sql after 0008 before publication. Leave the new table and indexes on rollback. Older versions cannot manage trash. Restore any wanted items before a backup. The archive excludes trash. Never clear the trash subfolder of the system prefix as temporary data.
+**Validation scope.** Local Wrangler and Miniflare drills passed. Cloud account inventory, provisioning, deployment and rollback were simulated. Validate remote bindings, permissions and billing in an isolated account first. M12 requires 0011_workspace_views.sql after 0010. Existing backups default to empty favorites and daily counters. Retain tables and triggers on rollback. Apply 0010_share_pages.sql after 0009 before the M11 Worker. Only the optional admin preview needs a separate host. M7 adds no database migration. M8 requires 0009_workspace.sql after 0008 before publication. Leave the new table and indexes on rollback. Older versions cannot manage trash. Restore any wanted items before a backup. The archive excludes trash. Never clear the trash subfolder of the system prefix as temporary data.
 
 ### New installation
 
@@ -122,7 +122,7 @@ npx wrangler d1 migrations apply DB --local --persist-to "$TARGET"
 npm run restore -- --local --state "$TARGET" --from "$COPY" --digest "$DIGEST" --origin http://127.0.0.1:8788
 ```
 
-The last command previews changes. Only restore into an empty private offline target with migrations 0001–0010 and no concurrent writers. Append `--apply` to write. Include `--publish-media` only after reviewing the media that will become public. Shares are revoked unless you opt into original statuses with `--activate-shares`. Existing passcodes require separate provision of the original `SESSION_SECRET`. Guests must unlock again and clients must reauthorize. Preview and import settings are reset. Recheck deployment overrides, hostnames and storage prefixes.
+The last command previews changes. Only restore into an empty private offline target with migrations 0001–0011 and no concurrent writers. Append `--apply` to write. Include `--publish-media` only after reviewing the media that will become public. Shares are revoked unless you opt into original statuses with `--activate-shares`. Existing passcodes require separate provision of the original `SESSION_SECRET`. Guests must unlock again and clients must reauthorize. Preview and import settings are reset. Recheck deployment overrides, hostnames and storage prefixes.
 
 For real cloud resources, replace local flags with `--remote --config wrangler.production.jsonc` using the appropriate source or destination account and strict JSON configuration. The target HTTPS origin must match PUBLIC_BASE_URL. Remote bindings can incur costs outside the application meter. Local `--state` uses the Wrangler persist-to root. Backups default to backups/ and accept a fresh `--out` directory there or outside the repository.
 

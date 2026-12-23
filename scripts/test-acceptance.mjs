@@ -296,6 +296,23 @@ async function oauth(origin, page) {
         complete: doc.next_offset === null && doc.content === fullText,
       }),
     );
+    step = "workspace-navigation";
+    await page.goto(origin + "/admin");
+    await page.locator(".shelf .pub").first().waitFor();
+    await page.goto(origin + "/admin/pages");
+    const publication = page.locator(".page-grid .pub").first();
+    await publication.locator(".pub-url").waitFor();
+    await publication.locator(".star-action").click();
+    await page.locator(".star-action[aria-pressed=true]").first().waitFor();
+    await page.goto(origin + "/admin/favorites");
+    await page.locator(".asset").filter({ hasText: "reader-sample.html" }).waitFor();
+    await page.locator(".select-page").click();
+    await page.locator(".batch-actions").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".batch-bar").waitFor({ state: "detached" });
+    await page.goto(origin + "/admin/analytics");
+    await page.locator(".daily").waitFor();
+    assert.equal(await page.locator(".daily > div").count(), 7);
     step = "reader-cleanup";
     await call("revoke_share", { id: published.share_id });
     assert.equal((await fetch(published.markdown)).status, 410);

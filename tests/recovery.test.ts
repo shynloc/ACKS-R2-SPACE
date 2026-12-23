@@ -106,6 +106,7 @@ beforeAll(async () => {
   const { item } = await admin("objects?key=" + encodeURIComponent(key), "hello", "PUT");
   await admin("objects?key=files%2Fempty", "", "PUT");
   await admin("objects?key=media%2Ftest.bin", bytes, "PUT");
+  await admin("browse/star", { key, starred: true });
   await admin("objects/tags", { keys: [key], tags: ["archive"] });
   await admin("shares", {
     key: folder,
@@ -216,6 +217,7 @@ it("previews changes, rejects populated targets, and restores into an isolated w
     (await dest.DB.prepare("SELECT config FROM instance_settings").first<string>("config"))!,
   );
   expect(config.siteName).toBe("Test space");
+  expect(await dest.DB.prepare("SELECT object_key FROM favorites").first("object_key")).toBe(key);
   expect(await dest.DB.prepare("SELECT slug,guidance FROM share_pages").first()).toEqual({
     slug: "demo-notes",
     guidance: "Review first",

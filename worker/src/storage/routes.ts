@@ -1,3 +1,4 @@
+import { isHtml, extractHtml, staticView } from "../documents";
 import { saveHeader, readHeader, resetHeader } from "./ticketHeader";
 import { resumable, resume } from "./resume";
 import { importUrl } from "../remote";
@@ -61,6 +62,7 @@ const withStorage: MiddlewareHandler<StorageEnv> = async (c, next) => {
 for (const route of [
   "/api/ticket-header",
   "/api/browse",
+  "/api/browse/*",
   "/api/trash/*",
   "/api/objects/*",
   "/api/uploads/*",
@@ -121,17 +123,63 @@ storageRoutes.get("/api/browse", async (c) => {
   const args = query
     .omit({ cursor: true })
     .extend({
-      sort: z.enum(["recent", "az", "za", "large", "small"]).default("recent"),
+      deep: z.literal("1").optional(),
+      count: z.literal("1").optional(),
+      pin: z.enum(["0", "1"]).optional(),
+      starred: z.literal("1").optional(),
+      ext: z
+        .string()
+        .toLowerCase()
+        .regex(/^[a-z0-9]{1,16}$/)
+        .optional(),
+      state: z
+        .enum(["active", "expired", "protected", "private", "public", "soon", "revoked", "agent"])
+        .optional(),
+      since: z.coerce.number().int().nonnegative().optional(),
+      minBytes: z.coerce.number().int().nonnegative().optional(),
+      maxBytes: z.coerce.number().int().nonnegative().optional(),
+      sort: z
+        .enum([
+          "recent",
+          "az",
+          "za",
+          "large",
+          "small",
+          "oldest",
+          "created",
+          "first",
+          "type",
+          "typeDesc",
+          "visits",
+          "fewest",
+          "published",
+        ])
+        .default("recent"),
       filter: z
-        .enum(["all", "image", "video", "gif", "html", "word", "pdf", "zip", "files", "media"])
+        .enum([
+          "all",
+          "image",
+          "video",
+          "gif",
+          "html",
+          "word",
+          "pdf",
+          "zip",
+          "files",
+          "media",
+          "book",
+          "text",
+          "office",
+          "document",
+        ])
         .default("all"),
       tag: z.string().trim().min(1).max(64).optional(),
       offset: z.coerce.number().int().min(0).max(100000000).default(0),
       home: z.literal("1").optional(),
     })
     .parse(c.req.query());
-  const { items, cursor } = await list(c.var.storage, args);
-  return c.json({ ok: true, items, more: !!cursor });
+  const { items, cursor, total } = await list(c.var.storage, args);
+  return c.json({ ok: true, items, total, more: !!cursor });
 });
 
 storageRoutes.get("/api/trash", async (c) => {
@@ -401,3 +449,54 @@ for (const category of ["files", "media"] as const) {
     return serve(s, s.zones[category] + path, c.req.raw);
   });
 }
+
+// These endpoints stay behind the normal administrator session and origin checks.
+storageRoutes.post("/api/browse/star", jsonLimit, async (c) => {
+  const { key: path, starred } = z.strictObject({ key, starred: z.boolean() }).parse(await c.req.json());
+  const s = c.var.storage;
+  s.category(path);
+  await s.lock("objects", async () => {
+    if (starred) {
+      const result = await s.db
+        .prepare(
+          "INSERT INTO favorites(object_key,starred_at) SELECT key,unixepoch() FROM objects WHERE key=? ON CONFLICT(object_key) DO UPDATE SET starred_at=excluded.starred_at",
+        )
+        .bind(path)
+        .run();
+      if (!result.meta.changes) throw new StorageError(404, "not_found", "文件已移除。");
+    } else await s.db.prepare("DELETE FROM favorites WHERE object_key=?").bind(path).run();
+  });
+  return c.json({ ok: true });
+});
+storageRoutes.get("/api/browse/activity", async (c) => {
+  const { results } = await c.var.storage.db
+    .prepare(
+      "SELECT share_id,day,views,downloads,last_event FROM share_daily WHERE day>=date('now','-29 days') ORDER BY last_event DESC",
+    )
+    .all();
+  return c.json({ rows: results, today: new Date().toISOString().slice(0, 10) });
+});
+storageRoutes.get("/api/browse/cover", async (c) => {
+  const s = c.var.storage,
+    path = key.parse(c.req.query("key"));
+  if (s.file(path) !== "files" || !isHtml(path))
+    throw new StorageError(400, "invalid_target", "请选择 HTML 文件。");
+  const row = await s.db
+    .prepare("SELECT name,size,etag FROM objects WHERE key=? AND category='files' AND is_folder=0")
+    .bind(path)
+    .first<{ name: string; size: number; etag: string }>();
+  if (!row || row.etag !== c.req.query("etag")) throw new StorageError(404, "not_found", "文件已更改。");
+  // Never fetch a multi-megabyte inline image just to fill a card.
+  const partial = row.size > 384 * 1024;
+  const obj = await s.get(path, partial ? { offset: 0, length: 65536 } : undefined);
+  if (!obj || obj.etag !== row.etag) throw new StorageError(404, "not_found", "找不到原文件。");
+  const html = await obj.text(),
+    parsed = extractHtml(html);
+  const title = (
+    parsed.title ||
+    parsed.markdown.match(/^# (.+)/m)?.[1] ||
+    row.name.replace(/\.html?$/i, "")
+  ).slice(0, 160);
+  const layout = partial ? "" : staticView(html).join("");
+  return c.json({ title, layout, hasText: partial ? null : !!parsed.text.trim() });
+});

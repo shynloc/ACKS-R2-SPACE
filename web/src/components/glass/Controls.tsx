@@ -60,15 +60,24 @@ export function FlowMenu({
   trigger,
   options,
   className = "icon-btn",
+  contextPoint,
 }: {
   label: string;
   trigger: ReactNode;
   options: Option[];
+  contextPoint?: { x: number; y: number };
   className?: string;
 }) {
   const anchor = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [at, setAt] = useState<{ x: number; y: number }>();
+  useEffect(() => {
+    if (contextPoint) {
+      setAt(contextPoint);
+      setOpen(true);
+    }
+  }, [contextPoint]);
   const { shown, leaving } = usePresence(open ? true : undefined);
   useEffect(() => {
     if (!open) return;
@@ -76,8 +85,17 @@ export function FlowMenu({
       button = anchor.current!;
     function position() {
       const r = button.getBoundingClientRect();
+      if (at) {
+        menu.style.top = Math.max(8, Math.min(at.y, innerHeight - menu.offsetHeight - 8)) + "px";
+        menu.style.left = Math.max(8, Math.min(at.x, innerWidth - menu.offsetWidth - 8)) + "px";
+        return;
+      }
       const up = innerHeight - r.bottom < menu.offsetHeight + 14 && r.top > menu.offsetHeight + 14;
-      menu.style.top = (up ? r.top - menu.offsetHeight - 8 : r.bottom + 8) + "px";
+      menu.style.top =
+        Math.max(
+          8,
+          Math.min(innerHeight - menu.offsetHeight - 8, up ? r.top - menu.offsetHeight - 8 : r.bottom + 8),
+        ) + "px";
       menu.style.left =
         Math.max(12, Math.min(innerWidth - menu.offsetWidth - 12, r.right - menu.offsetWidth)) + "px";
       menu.style.transformOrigin = up ? "bottom right" : "top right";
@@ -116,7 +134,7 @@ export function FlowMenu({
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", position, true);
     };
-  }, [open]);
+  }, [open, at]);
   return (
     <>
       <button
@@ -127,7 +145,10 @@ export function FlowMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         className={className}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          setAt(undefined);
+          setOpen(!open);
+        }}
       >
         {trigger}
       </button>

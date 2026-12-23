@@ -1995,3 +1995,55 @@ it("caches only lightweight public text and verifies the live object before reus
   expect((await guest("/p/sample.md")).status).toBe(410);
   expect(await db.prepare("SELECT 1 FROM reader_cache WHERE share_id=?").bind(share.id).first()).toBeNull();
 });
+
+it("separates recent cross-folder activity, directory browsing and the flat library", async () => {
+  await api("objects/folder", { key: "files/nested/" }, 201);
+  const html = await put(
+    "files/nested/guide.html",
+    "<title>My guide</title><h1>Nested</h1><script>bad()</script>",
+    "text/html",
+  );
+  await put("files/book.epub");
+  await db.prepare("UPDATE objects SET updated_at=unixepoch()+100 WHERE key=?").bind(html.key).run();
+  const page = "browse?count=1&category=files";
+  expect((await api(page + "&home=1")).items[0].key).toBe(html.key);
+  expect(await api(page + "&deep=1&filter=html")).toMatchObject({ total: 1, items: [{ key: html.key }] });
+  expect((await api(page + "&filter=book")).items[0].name).toBe("book.epub");
+  expect(await api(page + "&deep=1&minBytes=6&ext=HTML")).toMatchObject({ total: 1 });
+  expect((await api(page + "&deep=1&pin=0")).items[0].key).toBe(html.key);
+  expect((await api(page + "&deep=1&pin=1")).items[0].is_folder).toBe(1);
+  const url = "browse/cover?" + new URLSearchParams({ key: html.key, etag: html.etag! });
+  expect((await guest("/api/" + url)).status).toBe(401);
+  const card = await api(url);
+  expect(card).toMatchObject({ title: "My guide", hasText: true });
+  expect(JSON.stringify(card)).not.toContain("bad()");
+  await api("browse/star", { key: html.key, starred: true });
+  await api("objects/rename", { key: "files/nested/", name: "renamed" });
+  expect(await api(page + "&deep=1&starred=1")).toMatchObject({
+    total: 1,
+    items: [{ key: "files/renamed/guide.html", starred: 1 }],
+  });
+  await api("objects/delete", { keys: ["files/renamed/"], confirm: true });
+  expect(await api(page + "&deep=1&starred=1")).toMatchObject({ total: 0 });
+});
+it("filters effective access policies and records real daily views and downloads only", async () => {
+  await put("files/guide.html", "<h1>Public</h1>", "text/html");
+  const share = await createLink("files/guide.html", { expiresInDays: 1 });
+  const page = "browse?count=1&deep=1&filter=html&sort=published&state=";
+  expect(await api(page + "soon")).toMatchObject({ total: 1 });
+  expect(await api(page + "agent")).toMatchObject({ total: 1 });
+  await guest("/s/guide.html");
+  await guest("/api/public/shares/guide.html/content?download=1");
+  expect(await api("browse/activity")).toMatchObject({
+    rows: [{ share_id: share.id, views: 1, downloads: 1 }],
+  });
+  expect((await guest("/api/browse/activity")).status).toBe(401);
+  await edit(share.id, { password: "pass" });
+  expect(await api(page + "protected")).toMatchObject({ total: 1 });
+  expect(await api(page + "agent")).toMatchObject({ total: 0 });
+  await edit(share.id, { expiresAt: 1 });
+  expect(await api(page + "expired")).toMatchObject({ total: 1 });
+  await edit(share.id, { status: "revoked" });
+  expect(await api(page + "revoked")).toMatchObject({ total: 1 });
+  expect(await api(page + "private")).toMatchObject({ total: 0 });
+});

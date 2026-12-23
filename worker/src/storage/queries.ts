@@ -11,6 +11,15 @@ type Query = {
   limit: number;
   offset?: number;
   home?: "1";
+  deep?: "1";
+  count?: "1";
+  pin?: "0" | "1";
+  starred?: "1";
+  state?: keyof typeof states;
+  since?: number;
+  minBytes?: number;
+  maxBytes?: number;
+  ext?: string;
   filter?: keyof typeof filters;
   sort?: keyof typeof orders;
   tag?: string;
@@ -18,6 +27,14 @@ type Query = {
 
 const orders = {
   recent: "updated_at DESC",
+  oldest: "updated_at",
+  created: "created_at DESC",
+  first: "created_at",
+  published: "published DESC",
+  visits: "views DESC",
+  fewest: "views",
+  type: "content_type",
+  typeDesc: "content_type DESC",
   az: "name COLLATE NOCASE",
   za: "name COLLATE NOCASE DESC",
   large: "size DESC",
@@ -31,10 +48,34 @@ const filters = {
   html: "is_folder=0 AND (name LIKE '%.html' OR name LIKE '%.htm')",
   word: "is_folder=0 AND (name LIKE '%.doc' OR name LIKE '%.docx')",
   pdf: "is_folder=0 AND name LIKE '%.pdf'",
-  zip: "is_folder=0 AND name LIKE '%.zip'",
+  zip: "is_folder=0 AND (name LIKE '%.zip' OR name LIKE '%.rar' OR name LIKE '%.7z' OR name LIKE '%.tar' OR name LIKE '%.gz')",
+  book: "is_folder=0 AND (name LIKE '%.epub' OR name LIKE '%.mobi' OR name LIKE '%.azw3')",
+  text: "is_folder=0 AND (name LIKE '%.md' OR name LIKE '%.txt' OR name LIKE '%.markdown')",
+  office:
+    "is_folder=0 AND (name LIKE '%.pdf' OR name LIKE '%.doc%' OR name LIKE '%.xls%' OR name LIKE '%.ppt%' OR name LIKE '%.md' OR name LIKE '%.txt' OR name LIKE '%.csv')",
+  document: "(is_folder=1 OR (name NOT LIKE '%.html' AND name NOT LIKE '%.htm'))",
   files: "category='files'",
   media: "category='media'",
 };
+// Consult the same newest controlled link as the visitor API, including expired rows.
+const live = "share_status='active' AND (expires IS NULL OR expires>unixepoch())";
+const states = {
+  active: live,
+  private: "category='files' AND sid IS NULL",
+  protected: live + " AND protected=1",
+  expired: "share_status='active' AND expires<=unixepoch()",
+  soon: live + " AND expires<=unixepoch()+259200",
+  revoked: "share_status='revoked'",
+  public: "category='media' AND is_folder=0",
+  agent:
+    live +
+    " AND protected=0 AND downloadable=1 AND is_folder=0 AND size<=20971520 AND (name LIKE '%.html' OR name LIKE '%.htm' OR name LIKE '%.md' OR name LIKE '%.txt' OR name LIKE '%.json' OR name LIKE '%.xml' OR name LIKE '%.yaml' OR name LIKE '%.yml' OR name LIKE '%.log' OR name LIKE '%.markdown' OR name LIKE '%.csv' OR (size<=6291456 AND (name LIKE '%.pdf' OR name LIKE '%.docx')))",
+};
+const withShares = `(SELECT o.*,s.id AS sid, s.status AS share_status,s.expires_at AS expires,
+ s.password_hash IS NOT NULL AS protected,s.created_at AS published, coalesce(s.access_count,0) AS views,x.allow_download AS downloadable
+ FROM objects o LEFT JOIN shares s ON s.rowid=(SELECT a.rowid FROM shares a JOIN share_options b ON b.share_id=a.id
+ WHERE a.object_key=o.key AND a.kind=CASE WHEN o.is_folder THEN 'folder' ELSE 'file' END
+ ORDER BY a.created_at DESC,a.rowid DESC LIMIT 1) LEFT JOIN share_options x ON x.share_id=s.id) AS objects`;
 export async function list(s: Storage, query: Query): Promise<ObjectPage> {
   const { category, keyword, cursor, limit } = query;
   const prefix = query.prefix ?? (keyword || query.sort ? undefined : s.zones[category ?? "files"]);
@@ -45,11 +86,27 @@ export async function list(s: Storage, query: Query): Promise<ObjectPage> {
     where.push("parent_prefix=?");
     args.push(prefix);
   }
-  if (query.sort && !prefix && !keyword && !query.tag) {
+  if (query.sort && !query.deep && !query.home && !prefix && !keyword && !query.tag) {
     where.push("parent_prefix IN (?,?)");
     args.push(s.zones.files, s.zones.media);
   }
   if (query.filter) where.push(filters[query.filter]);
+  if (query.state) where.push(states[query.state]);
+  if (query.starred) where.push("key IN (SELECT object_key FROM favorites)");
+  if (query.ext) {
+    where.push("is_folder=0 AND lower(substr(name,-length(?)))=?");
+    args.push("." + query.ext, "." + query.ext);
+  }
+  for (const [v, condition] of [
+    [query.since, "updated_at>=?"],
+    [query.minBytes, "is_folder=0 AND size>=?"],
+    [query.maxBytes, "is_folder=0 AND size<=?"],
+  ] as const) {
+    if (v !== undefined) {
+      where.push(condition);
+      args.push(v);
+    }
+  }
   if (query.tag) {
     where.push("EXISTS(SELECT 1 FROM json_each(objects.tags) WHERE value=?)");
     args.push(query.tag);
@@ -72,18 +129,28 @@ export async function list(s: Storage, query: Query): Promise<ObjectPage> {
     args.push(folder, folder, cursor);
   }
 
+  const join = query.state || ["published", "visits", "fewest"].includes(query.sort || "");
+  const source = (join ? withShares : "objects") + " WHERE " + where.join(" AND ");
+  const total = query.count
+    ? await s.db
+        .prepare("SELECT count(*) AS n FROM " + source)
+        .bind(...args)
+        .first<number>("n")
+    : undefined;
   const { results } = await s.db
     .prepare(
       `SELECT key,category,name,parent_prefix,content_type,
     size,etag,is_folder,created_at,updated_at,tags,
+    ${query.count ? "EXISTS(SELECT 1 FROM favorites f WHERE f.object_key=objects.key) AS starred," : ""}
     CASE WHEN is_folder=1 THEN (SELECT count(*) FROM objects child WHERE child.parent_prefix=objects.key) END AS count
-    FROM objects WHERE ${where.join(" AND ")}
-    ORDER BY ${query.home ? "" : "is_folder DESC,"}${query.sort ? orders[query.sort] + "," : ""}key LIMIT ? OFFSET ?`,
+    FROM ${source}
+    ORDER BY ${query.home || query.pin === "0" ? "" : "is_folder DESC,"}${query.sort ? orders[query.sort] + "," : ""}key LIMIT ? OFFSET ?`,
     )
     .bind(...args, limit + 1, query.offset ?? 0)
     .all<StorageItem & { tags: string; count: number | null }>();
   const items = results.slice(0, limit);
   return {
+    total: total ?? undefined,
     items: items.map(({ tags, count, ...item }) => ({
       ...item,
       ...(count === null ? {} : { count }),

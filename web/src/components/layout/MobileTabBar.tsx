@@ -5,13 +5,16 @@ import { mobileTabs } from "../../app/nav";
 export function MobileTabBar() {
   const lens = useLens();
   const path = useLocation().pathname;
-  const active = path.startsWith("/admin/media")
-    ? 1
-    : path.startsWith("/admin/shares")
-      ? 2
-      : /^\/admin\/(trash|connect|usage|me)/.test(path)
-        ? 3
-        : 0;
+  const active =
+    path === "/admin" || path === "/admin/"
+      ? 0
+      : path.startsWith("/admin/media")
+        ? 2
+        : /^\/admin\/(shares|analytics)/.test(path)
+          ? 3
+          : /^\/admin\/(trash|connect|usage|settings|me)/.test(path)
+            ? 4
+            : 1;
   return (
     <nav
       {...lens}

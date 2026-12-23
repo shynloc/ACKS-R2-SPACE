@@ -14,12 +14,18 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="brand/en-workspace-dark.png">
-  <img src="brand/en-workspace-light.png" width="100%" alt="A desktop library of coastal prints and a mobile QR card for North Sea Atlas">
+  <img src="brand/en-workspace-light.png" width="100%" alt="Workspace with live pages, a media strip, recent files and share traffic">
 </picture>
 
 <p align="center"><a href="brand/en-workspace-light.png">Light</a>　·　<a href="brand/en-workspace-dark.png">Dark</a>　·　<a href="brand/en-shares-light.png">Share manager</a>　·　<a href="CLIENTS.md">MCP client checks</a></p>
 
 > A single-owner workspace in English and Simplified Chinese. Source available under [MIT + NO CLAUDE 1.0](LICENSE). Screens and QR codes use isolated demo data. The sample links do not serve real files.
+
+## Your workspace
+
+Start with recent publications, images, share activity and uploads. **All assets** finds items across folders. **Pages** brings HTML together without moving files. Test anonymous Markdown access, copy an agent handoff or open the visitor view. Star files and folders to find them on other devices.
+
+Use a right-click or the row menu for actions. Adjust list density, columns and folder priority. Analytics shows seven or thirty days of reads and downloads from the upgrade onward. [Workspace controls and migration](INSTALL.en.md#workspace-and-library)
 
 ## Who can see a file?
 
@@ -85,7 +91,7 @@ Sign in, check Settings and run `npm run doctor -- https://YOUR-HOST`. If setup 
 
 - **Large files.** The default limit is 1 GiB, adjustable from 1 to 4096 MiB. The browser sends local files over 20 MiB in 8 MiB parts. Reselect the original file after a reload. The browser checks each part before resuming. Incomplete sessions expire after 24 hours.
 - **Sharing.** Copy a readable link or generate a 3:4 QR card. Cards omit the passcode. Copy a fresh link or card after moving or renaming a file. A folder share grants access to up to 40 explicitly selected direct child files.
-- **Batch actions.** Pages hold 40 items. Selection stays on one page. Filters and sorting cover the whole result set. Move, tag, download, share or delete in batches. Folder operations count descendants toward the limit of 40.
+- **Batch actions.** The page gallery holds 18 items per page, other libraries 40. Selection stays on one page. Filters and sorting cover the whole result set. Move, tag, download, share or delete in batches. Folder operations count descendants toward the limit of 40.
 - **Recovery.** Web deletions stay in Trash and consume storage until permanent removal. Overwrites, the original delete API and MCP deletes bypass Trash. Restore wanted items before backing up. Archives exclude Trash.
 
 ## One page for readers and agents

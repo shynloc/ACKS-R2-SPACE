@@ -43,6 +43,7 @@ export function kind(item: StorageItem) {
   if (item.content_type?.startsWith("image/")) return "图片";
   if (item.content_type?.startsWith("video/")) return "视频";
   const ext = item.name.split(".").pop()!.toUpperCase();
+  if (ext === "HTM") return "HTML";
   if (["DOC", "DOCX"].includes(ext)) return "Word";
   if (["HTM", "HTML"].includes(ext)) return "HTML";
   return item.name.includes(".") && ext.length <= 7 ? ext : "文件";

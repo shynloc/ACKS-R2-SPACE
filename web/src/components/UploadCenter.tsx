@@ -40,6 +40,7 @@ type Job = {
 export type Queue = { show: () => void; add: (sources: Source[], target: Target) => void };
 type Props = {
   ref: Ref<Queue>;
+  onTasks: (count: number) => void;
   onHidden: (hidden: boolean) => void;
   notify: (message: string, error?: boolean) => void;
   refresh: () => void;
@@ -57,7 +58,7 @@ export function percent(job: Pick<Job, "loaded" | "total" | "phase">) {
       ? Math.min(99, Math.floor((job.loaded / job.total) * 100))
       : 0;
 }
-export function UploadCenter({ ref, notify, refresh, onHidden }: Props) {
+export function UploadCenter({ ref, notify, refresh, onHidden, onTasks }: Props) {
   const [hidden, setHidden] = useState(false);
   function hide(value: boolean) {
     setHidden(value);
@@ -68,6 +69,8 @@ export function UploadCenter({ ref, notify, refresh, onHidden }: Props) {
     setCollapsed(false);
   }
   const [jobs, setJobs] = useState<Job[]>([]);
+  const unfinished = jobs.filter((job) => !settled(job) || job.phase === "失败").length;
+  useEffect(() => onTasks(unfinished), [unfinished, onTasks]);
   useEffect(() => {
     document.documentElement.toggleAttribute(
       "data-uploading",

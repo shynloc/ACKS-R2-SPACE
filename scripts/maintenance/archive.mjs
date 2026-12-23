@@ -48,6 +48,14 @@ const tables = {
     note: str,
     unlock_version: str,
   }),
+  favorites: z.strictObject({ object_key: key, starred_at: natural }),
+  share_daily: z.strictObject({
+    share_id: str,
+    day: str.regex(/^\d{4}-\d{2}-\d{2}$/),
+    views: natural,
+    downloads: natural,
+    last_event: natural,
+  }),
   share_pages: z.strictObject({ share_id: str, slug: str.nullable(), guidance: str }),
   share_members: z.strictObject({ id: str, share_id: str, object_key: key }),
   usage_monthly: z.strictObject({
@@ -68,7 +76,12 @@ const archive = z.strictObject({
   config: instanceSchema,
   rows: z.strictObject(
     Object.fromEntries(
-      names.map((n) => [n, n === "share_pages" ? z.array(tables[n]).default([]) : z.array(tables[n])]),
+      names.map((n) => [
+        n,
+        ["share_pages", "share_daily", "favorites"].includes(n)
+          ? z.array(tables[n]).default([])
+          : z.array(tables[n]),
+      ]),
     ),
   ),
   files: z.array(z.strictObject({ key, sha256: checksum })),
@@ -90,6 +103,9 @@ function validate(data) {
   const objects = unique(rows.objects, "key"),
     links = unique(rows.shares, "id");
   const blobs = unique(files, "key");
+  unique(rows.favorites, "object_key");
+  for (const f of rows.favorites) if (!objects.has(f.object_key)) fail("Unknown favorite");
+  for (const d of rows.share_daily) if (!links.has(d.share_id)) fail("Unknown share statistics");
   unique(rows.share_pages, "share_id");
   for (const p of rows.share_pages) if (!links.has(p.share_id)) fail("Unknown page");
   unique(rows.share_options, "share_id");
@@ -144,8 +160,8 @@ function validate(data) {
 }
 async function readRows(db, name) {
   if (
-    name === "share_pages" &&
-    !(await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='share_pages'").first())
+    ["share_pages", "share_daily", "favorites"].includes(name) &&
+    !(await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").bind(name).first())
   )
     return [];
   const cols = Object.keys(tables[name].shape).join(",");
@@ -196,6 +212,7 @@ function stable({ config, rows }) {
       links: rows.shares.map(({ access_count, ...r }) => r),
       options: rows.share_options.map(({ download_count, ...r }) => r),
       members: rows.share_members,
+      ...(rows.favorites.length ? { favorites: rows.favorites } : {}),
       ...(rows.share_pages.length ? { pages: rows.share_pages } : {}),
     }),
   );
@@ -418,6 +435,8 @@ export async function restore({ DB, BUCKET }, dir, options = {}) {
     "shares",
     "share_options",
     "share_pages",
+    "favorites",
+    "share_daily",
     "share_members",
     "usage_monthly",
     "instance_settings",

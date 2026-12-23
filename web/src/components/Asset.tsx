@@ -1,5 +1,17 @@
 import { tr } from "../i18n";
-import { FileText, FileArchive, CodeXml, Image, Play, File, Video } from "lucide-react";
+import {
+  Folder,
+  BookOpen,
+  FileSpreadsheet,
+  Presentation,
+  FileText,
+  FileArchive,
+  CodeXml,
+  Image,
+  Play,
+  File,
+  Video,
+} from "lucide-react";
 import { useState } from "react";
 import { type Item, kind } from "../lib/storage";
 
@@ -14,19 +26,30 @@ export function GlassFolderIcon() {
 }
 export function AssetIcon({ item }: { item: Item }) {
   const type = kind(item);
-  if (item.is_folder) return <GlassFolderIcon />;
+  if (item.is_folder)
+    return (
+      <span className="file-icon" data-type="folder">
+        <Folder />
+      </span>
+    );
   const Icon =
-    type === "HTML"
-      ? CodeXml
-      : type === "ZIP"
-        ? FileArchive
-        : type === "图片"
-          ? Image
-          : type === "视频"
-            ? Video
-            : ["Word", "PDF", "TXT", "MD"].includes(type)
-              ? FileText
-              : File;
+    type === "EPUB"
+      ? BookOpen
+      : /^(XLSX?|CSV)$/.test(type)
+        ? FileSpreadsheet
+        : /^PPTX?$/.test(type)
+          ? Presentation
+          : type === "HTML"
+            ? CodeXml
+            : type === "ZIP"
+              ? FileArchive
+              : type === "图片"
+                ? Image
+                : type === "视频"
+                  ? Video
+                  : ["Word", "PDF", "TXT", "MD"].includes(type)
+                    ? FileText
+                    : File;
   return (
     <span className="file-icon" data-type={type}>
       <Icon />

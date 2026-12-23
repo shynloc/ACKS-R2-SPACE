@@ -53,10 +53,20 @@ node scripts/setup.mjs configure --worker my-space --subdomain team --site-name 
 ## First use
 
 1. Customize the name, logo, language and upload limit in Settings. Default 1024 MiB, configurable from 1 to 4096 MiB. Local files over 20 MiB use 8 MiB parts. Reselect the same file to resume after a reload.
-2. Use the plus button under Documents, then download the sample and compare it. Each page holds 40 items. Filtering and sorting apply across the result set. Selection applies to this page only. Refresh after changes. Edit tags in Details. Select a tag for exact matches across folders. Search also matches partial names and tags.
+2. Use the plus button under Documents, then download the sample and compare it. Document lists hold 40 items per page. Filtering and sorting apply across the result set. Selection applies to this page only. Refresh after changes. Edit tags in Details. Select a tag for exact matches across folders. Search also matches partial names and tags.
 3. Share a document with a passcode, expiry and download policy. Send the code separately. Try a private window, revoke the link under Shares, then reload. Paths are guessable. Totals cover the filtered links still on record. Views count content requests, not unique visitors.
 4. Web deletions go to Trash in the sidebar or Account on mobile. Items consume storage until permanently deleted. Restore to an existing parent with a free name. Shares stay disabled. Restoring media reopens its direct URL. **Overwrites, the legacy delete API and MCP deletes bypass Trash.** Restore anything you want to keep before backing up. Archives exclude trash.
 5. Under Connections choose your client, check discovery and approve the intended application. Try get_storage_stats first. Revoke apps and personal tokens individually on the same page.
+
+## Workspace and library
+
+- The customizable home shows recently published pages, images, updates across folders, popular and expiring shares, and pending uploads. Layout preferences are saved in this browser.
+- All assets searches across folders and shows locations. Documents and Media retain their directories. Pages groups HTML from Documents with visitor links and agent actions. Media URLs are public. Documents are private until shared.
+- On desktop, click to select, double-click or press Enter or Space to open, and press F to star. Right-click for actions. Shift selects a range. Ctrl or Command toggles items. Ctrl or Command + A selects the current page. Escape leaves selection mode. On mobile tap Select. Home shows six recent items. Pages lists 18 at a time and other libraries list 40.
+- Choose compact, standard or relaxed density. Toggle columns or drag their edges. Filter by format, tag, date, size or access and set folder priority independently of sort order. The Agent filter checks eligibility. Test access checks the actual anonymous Markdown response.
+- Favorites follow renames and moves. After trash, deletion or replacement, star again. Analytics groups successful reads and downloads of existing shares by UTC day over seven or thirty days. Repeat reads count. Tracking starts at upgrade without reconstructing earlier history or storing visitor identities.
+
+**Upgrade** · Verify a backup, apply [0011_workspace_views.sql](migrations/0011_workspace_views.sql) after 0010, then update the Worker. No additional domain, secret or service is needed.
 
 ## HTML and agent reading
 
@@ -68,7 +78,7 @@ The 29 MCP tools include read_file (UTF-8 byte offsets), read_document, get_mark
 
 Reading limits are 20 MiB for HTML/text, 6 MiB for DOCX and text PDFs, 150 PDF pages, roughly two million extracted characters and 500 headings. No OCR or legacy DOC support. To save a trusted self-contained local file as an offline PDF, use `npm run snapshot -- lesson.html lesson.pdf` with Chrome installed. This never uploads the PDF.
 
-**Existing installations** · Verify a backup and apply [0010_share_pages.sql](migrations/0010_share_pages.sql) after 0009 before upgrading the Worker. No additional domain or secret is required for sharing.
+
 
 ## Remove an installation
 

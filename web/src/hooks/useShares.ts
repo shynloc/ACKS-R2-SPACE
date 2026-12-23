@@ -17,7 +17,7 @@ export function useShares(
   const [loaded, setLoaded] = useState(false);
   const [tick, setTick] = useState(0);
   const codes = useRef(new Map<string, string>());
-  const needsShares = !/^\/admin\/(trash|connect|usage|settings|me|media)(\/|$)/.test(pathname);
+  const needsShares = !/^\/admin\/(trash|connect|usage|settings|me)(\/|$)/.test(pathname);
   const refresh = () => setTick((t) => t + 1);
   const version = useRef(0);
   useEffect(() => {

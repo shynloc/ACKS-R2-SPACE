@@ -1,7 +1,7 @@
 import { tr } from "../../i18n";
 import { Link } from "react-router-dom";
-import { ChevronRight, LayoutGrid, List, PanelRight, Plus, Search, X, ChevronDown } from "lucide-react";
-import { GlassTabs, FlowMenu, type Option } from "../glass/Controls";
+import { ChevronRight, PanelRight, Plus, Search, X, ChevronDown } from "lucide-react";
+import { FlowMenu, type Option } from "../glass/Controls";
 import { FileSearch } from "../FileSearch";
 import { useEffect, useState } from "react";
 
@@ -18,25 +18,13 @@ type Tools = {
   toggle: () => void;
   library: boolean;
 };
-export function Topbar({
-  title,
-  root,
-  prefix,
-  relative,
-  grid,
-  setGrid,
-  options,
-  selected,
-  open,
-  toggle,
-  library,
-}: Tools) {
+export function Topbar({ title, root, prefix, relative, options, selected, open, toggle, library }: Tools) {
   const parts = relative.split("/").filter(Boolean);
   return (
     <header className="topbar glass-chrome">
       <nav className="crumbs" aria-label={tr("当前位置", "Current location")}>
         <Link to={root}>{title}</Link>
-        {prefix && (
+        {prefix && parts.length > 0 && (
           <>
             <ChevronRight />
             <Link to={root}>{prefix}</Link>
@@ -61,19 +49,6 @@ export function Topbar({
         ))}
       </nav>
       <FileSearch />
-      {library && (
-        <GlassTabs
-          label={tr("视图", "View")}
-          embedded
-          compact
-          index={Number(grid)}
-          onChange={(i) => setGrid(!!i)}
-          choices={[
-            { label: tr("列表", "List"), icon: List },
-            { label: tr("网格", "Grid"), icon: LayoutGrid },
-          ]}
-        />
-      )}
       <FlowMenu
         className="primary upload"
         options={options}

@@ -1,63 +1,46 @@
-import { uiLabel, tr } from "../i18n";
+import { tr } from "../i18n";
 import { BatchBar } from "../components/BatchBar";
 import type { ShareTools } from "../hooks/useShares";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { Link } from "react-router-dom";
 import {
-  Share2,
-  Check,
-  ListChecks,
-  ArrowDownWideNarrow,
-  ArrowUpAZ,
-  ArrowDownAZ,
-  CalendarDays,
+  ArrowUpDown,
   ChevronDown,
-  ChevronRight,
   Ellipsis,
   Eye,
   FileSearch,
   CloudUpload,
-  HardDrive,
-  Link2Off,
-  Link2,
-  LockKeyhole,
-  RefreshCw,
   LayoutGrid,
   List,
+  Star,
+  SlidersHorizontal,
+  RefreshCw,
+  Settings2,
+  ExternalLink,
+  Check,
+  Square,
+  X,
+  Bot,
 } from "lucide-react";
-import { GlassTabs, FlowMenu, type Option } from "../components/glass/Controls";
+import { FlowMenu, GlassTabs, type Option } from "../components/glass/Controls";
 import { AssetIcon, Preview } from "../components/Asset";
+import { Access, QuickCopy, Publication, shortDate, StarButton } from "../components/Publication";
 import { type Item, type Zones, dateLabel, sizeLabel, kind } from "../lib/storage";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-
 export type Actions = {
   shares: ShareTools;
   choose: (item: Item) => void;
+  quick: (item: Item) => void;
+  details: (item: Item) => void;
+  star: (item: Item) => void;
   menu: (item: Item) => Option[];
   manage: (item: Item) => Option[];
   copy: (item: Item, format: string) => void;
   preview: (item: Item) => string;
 };
-const sorts = [
-  {
-    label: tr("最近更新", "Recently updated"),
-    icon: CalendarDays,
-  },
-  {
-    label: tr("名称升序", "Name A–Z"),
-    icon: ArrowUpAZ,
-  },
-  {
-    label: tr("名称降序", "Name Z–A"),
-    icon: ArrowDownAZ,
-  },
-  { label: tr("大小降序", "Largest first"), icon: HardDrive, compare: (a: Item, b: Item) => b.size - a.size },
-  {
-    label: tr("大小升序", "Smallest first"),
-    icon: HardDrive,
-  },
-];
+type Paging = ReturnType<typeof import("../hooks/useLibrary").useLibrary>["paging"];
 type Props = {
-  paging: ReturnType<typeof import("../hooks/useLibrary").useLibrary>["paging"];
+  paging: Paging;
   items: Item[];
   zones?: Zones;
   clear: () => void;
@@ -75,356 +58,766 @@ type Props = {
   home: boolean;
   searching: boolean;
 };
+const categories: Record<string, string> = {
+  all: tr("全部", "All"),
+  files: tr("文档区", "Files"),
+  media: tr("图床", "Media"),
+  html: tr("网页", "Pages"),
+  word: "Word",
+  pdf: "PDF",
+  zip: tr("压缩包", "Archives"),
+  book: tr("电子书", "Books"),
+  text: tr("文本", "Text"),
+  office: tr("办公文档", "Office"),
+  image: tr("图片", "Images"),
+  video: tr("视频", "Videos"),
+  gif: "GIF",
+  document: tr("非网页", "Non-HTML"),
+};
+const policies: Record<string, string> = {
+  active: tr("已分享", "Shared"),
+  protected: tr("提取码保护", "Protected"),
+  private: tr("私有", "Private"),
+  soon: tr("即将到期", "Expiring"),
+  expired: tr("已过期", "Expired"),
+  revoked: tr("已撤销", "Revoked"),
+  public: tr("公开直链", "Public URL"),
+  agent: tr("开放 Agent 读取", "Agent export enabled"),
+};
+const sorts: Record<string, string> = {
+  recent: tr("最近更新", "Recently updated"),
+  oldest: tr("最早更新", "Oldest updates"),
+  created: tr("最新创建", "Newest first"),
+  first: tr("最早创建", "Oldest first"),
+  az: tr("名称升序", "Name A–Z"),
+  za: tr("名称降序", "Name Z–A"),
+  large: tr("从大到小", "Largest first"),
+  small: tr("从小到大", "Smallest first"),
+  type: tr("类型升序", "Type A–Z"),
+  typeDesc: tr("类型降序", "Type Z–A"),
+  visits: tr("访问最多", "Most viewed"),
+  fewest: tr("访问最少", "Least viewed"),
+  published: tr("最近发布", "Latest publication"),
+};
+const names = {
+  type: tr("类型", "Type"),
+  bytes: tr("大小", "Size"),
+  time: tr("更新时间", "Updated"),
+  access: tr("访问权限", "Access"),
+};
+const widths = { type: 90, bytes: 96, time: 142, access: 124 };
+type Column = keyof typeof names;
+const columns = Object.keys(names) as Column[];
+const defaults = { density: 48, columns: { type: false, bytes: true, time: true, access: true }, widths };
+type Options = typeof defaults;
+function initial(): Options {
+  try {
+    const v = JSON.parse(localStorage.getItem("space.table") || "null");
+    if (v?.widths && v.columns && [40, 48, 60].includes(v.density)) return v;
+  } catch {}
+  return defaults;
+}
+const blank = { filter: "", state: "", tag: "", since: "", minBytes: "", maxBytes: "", ext: "", keyword: "" };
+function Filters({ paging: p, done }: { paging: Paging; done: () => void }) {
+  const r = p.params;
+  const days = r.has("since")
+    ? String(Math.max(1, Math.round((Date.now() / 1000 - Number(r.get("since"))) / 86400)))
+    : "";
+  return (
+    <form
+      className="library-filters"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget),
+          value = (k: string) => String(data.get(k) || "").trim();
+        const bytes = (k: string) => (value(k) ? String(Math.round(Number(value(k)) * 1048576)) : "");
+        p.apply({
+          filter: value("filter"),
+          state: value("state"),
+          tag: value("tag"),
+          ext: value("ext").replace(/^\./, "").toLowerCase(),
+          since: value("days") ? String(Math.floor(Date.now() / 1000) - Number(value("days")) * 86400) : "",
+          minBytes: bytes("min"),
+          maxBytes: bytes("max"),
+        });
+        done();
+      }}
+    >
+      {p.page !== "pages" && (
+        <label>
+          {tr("类型", "Type")}
+          <select name="filter" defaultValue={p.filter}>
+            {p.types.map((t) => (
+              <option key={t} value={t}>
+                {categories[t]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {p.page !== "media" && (
+        <label>
+          {tr("访问权限", "Access")}
+          <select name="state" defaultValue={r.get("state") || ""}>
+            <option value="">{tr("不限", "Any")}</option>
+            {Object.entries(policies)
+              .filter(([k]) => k !== "public" || ["all", "favorites"].includes(p.page))
+              .map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      <label>
+        {tr("更新时间", "Updated")}
+        <select name="days" defaultValue={days}>
+          <option value="">{tr("不限", "Any")}</option>
+          {[1, 7, 30, 90].map((d) => (
+            <option key={d} value={d}>
+              {d}
+              {tr(" 天内", " days")}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        {tr("标签", "Tag")}
+        <input
+          name="tag"
+          maxLength={64}
+          defaultValue={r.get("tag") || ""}
+          placeholder={tr("标签名称", "Tag name")}
+        />
+      </label>
+      <label>
+        {tr("扩展名", "Extension")}
+        <input
+          name="ext"
+          defaultValue={r.get("ext") || ""}
+          pattern="[.]?[A-Za-z0-9]{1,16}"
+          placeholder="epub"
+        />
+      </label>
+      {["min", "max"].map((k, i) => (
+        <label key={k}>
+          {(i ? tr("最大", "Max") : tr("最小", "Min")) + " MiB"}
+          <input
+            type="number"
+            min="0"
+            max="4096"
+            step="any"
+            name={k}
+            defaultValue={r.has(k + "Bytes") ? Number(r.get(k + "Bytes")) / 1048576 : ""}
+          />
+        </label>
+      ))}
+      <div>
+        <button
+          type="reset"
+          onClick={() => {
+            p.apply(blank);
+            done();
+          }}
+        >
+          {tr("重置", "Reset")}
+        </button>
+        <button className="primary">{tr("应用", "Apply")}</button>
+      </div>
+    </form>
+  );
+}
 export function StoragePage({
-  paging,
+  paging: p,
+  items,
   more,
   zones,
-  clear,
-  items,
   pick,
+  clear,
   loading,
   error,
   refresh,
   action,
   active,
   grid,
-  scope,
-  keyword,
   setGrid,
   home,
-  searching,
+  keyword,
 }: Props) {
   const mobile = useMediaQuery("(max-width: 767px)");
-  const { sort, setSort, filter, setFilter, tag, offset, hasNext, move, limit } = paging;
-  const media = scope === "media";
-  const labels = media
-    ? ["全部", "图片", "视频", "GIF"]
-    : scope === "files"
-      ? ["全部", "HTML", "Word", "PDF", "ZIP"]
-      : ["全部", "文档", "媒体"];
-  const rows = items;
-  const range = rows.length ? String(offset + 1) + "–" + (offset + rows.length) : "0";
   const [selection, select] = useState<Set<string>>();
-  const anchor = useRef<string | undefined>(undefined);
-  function choose(item: Item, e: React.MouseEvent) {
-    if (home || (!selection && !e.shiftKey && !e.ctrlKey && !e.metaKey)) return action.choose(item);
+  const [prefs, save] = useState(initial);
+  const [panel, setPanel] = useState("");
+  const [point, context] = useState<{ x: number; y: number; key: string }>();
+  const anchor = useRef<string>("");
+  const { page, filter, params, tag, total, limit, offset } = p;
+  const gallery = page === "pages";
+  const area = page === "all" || page === "favorites";
+  const filtered =
+    !!keyword ||
+    !!tag ||
+    !!params.get("state") ||
+    !!params.get("since") ||
+    !!params.get("minBytes") ||
+    !!params.get("maxBytes") ||
+    !!params.get("ext") ||
+    filter !== p.types[0];
+  const range =
+    total > limit ? offset + 1 + "–" + (offset + items.length) + " / " + total : total + tr(" 项", " items");
+  const tabs = gallery
+    ? ["", "active", "private", "agent"]
+    : page === "files"
+      ? ["all", "html", "office", "book", "zip"]
+      : page === "media"
+        ? p.types
+        : ["all", "files", "media"];
+  const tabLabel = (t: string) =>
+    gallery
+      ? t === "agent"
+        ? "Agent"
+        : t === "active"
+          ? tr("已发布", "Live")
+          : t === "private"
+            ? tr("私有", "Private")
+            : tr("全部", "All")
+      : categories[t];
+  const tab = gallery ? params.get("state") || "" : filter;
+  const change = (value: Options) => {
+    save(value);
+    try {
+      localStorage.setItem("space.table", JSON.stringify(value));
+    } catch {}
+  };
+  function mark(item: Item, shift = false, ctrl = false) {
     if (!selection) clear();
-    const next = new Set(selection);
-    const from = rows.findIndex((r) => r.key === (selection ? anchor.current : active?.key));
-    if (e.shiftKey && from >= 0) {
-      const to = rows.indexOf(item);
-      for (const row of rows.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(row.key);
-    } else {
+    const next = new Set(selection || (ctrl && active ? [active.key] : []));
+    const from = items.findIndex((r) => r.key === (selection ? anchor.current : active?.key)),
+      to = items.indexOf(item);
+    if (shift && from >= 0)
+      for (const r of items.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(r.key);
+    else {
       if (next.has(item.key)) next.delete(item.key);
       else next.add(item.key);
       anchor.current = item.key;
     }
     select(next);
   }
+  function choose(item: Item, e: MouseEvent) {
+    if (selection || e.shiftKey || e.ctrlKey || e.metaKey) mark(item, e.shiftKey, e.ctrlKey || e.metaKey);
+    else action.choose(item);
+  }
+  function all() {
+    clear();
+    select(new Set(items.map((i) => i.key)));
+  }
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (
+        document.querySelector("dialog[open],[role=menu]") ||
+        (e.target as Element)?.closest("input,textarea,select,[contenteditable]")
+      )
+        return;
+      if (e.key === "Escape") setPanel("");
+      if (selection || panel) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && items.length) {
+        e.preventDefault();
+        all();
+        return;
+      }
+      if ((e.target as Element)?.closest("button:not(.hit),a")) return;
+      const current = items.find((i) => i.key === (e.target as HTMLElement)?.dataset?.key) || active;
+      if (current && (e.key === " " || e.key === "Enter")) {
+        e.preventDefault();
+        action.quick(current);
+      }
+      if (current && e.key.toLowerCase() === "f" && !e.metaKey && !e.ctrlKey) action.star(current);
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const next =
+          items[
+            Math.max(
+              0,
+              Math.min(items.length - 1, items.indexOf(current!) + (e.key === "ArrowDown" ? 1 : -1)),
+            )
+          ];
+        if (next) {
+          action.choose(next);
+          document.querySelectorAll<HTMLElement>(".storage-body .hit")[items.indexOf(next)]?.focus();
+        }
+      }
+    }
+    if (!mobile) window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  });
+  const toggle = (id: string) => setPanel(panel === id ? "" : id);
+  const wrapperStyle = {
+    "--height": prefs.density + "px",
+    ...Object.fromEntries(
+      columns.map((k) => ["--col-" + k, prefs.columns[k] ? prefs.widths[k] + "px" : "0px"]),
+    ),
+  } as CSSProperties;
+  const sub = area || home || keyword || tag;
+  const countText = loading ? "" : range;
+  function menu(item: Item) {
+    return (
+      <FlowMenu
+        label={item.name + tr(" 更多操作", " More actions")}
+        contextPoint={point?.key === item.key ? point : undefined}
+        trigger={<Ellipsis />}
+        options={action.menu(item)}
+      />
+    );
+  }
   return (
-    <>
+    <section
+      className={"asset-browser" + (home ? " recent-files" : "")}
+      style={wrapperStyle}
+      data-hidden={columns.filter((k) => !prefs.columns[k]).join(" ")}
+    >
       {selection && zones ? (
         <BatchBar
-          rows={rows}
-          selected={rows.filter((i) => selection.has(i.key))}
+          rows={items}
+          selected={items.filter((i) => selection.has(i.key))}
           change={select}
           zones={zones}
           shares={action.shares}
           refresh={refresh}
         />
       ) : (
-        <div className="tools">
-          {home ? (
-            <h2>{tr("最近更新", "Recently updated")}</h2>
-          ) : (
-            (!mobile || searching || !media) && (
-              <GlassTabs
-                label={tr("类型筛选", "Filter by type")}
-                choices={labels.map((label) => ({ label: uiLabel(label) }))}
-                index={filter}
-                onChange={setFilter}
-              />
-            )
-          )}
-          {mobile && media && !searching && (
-            <span className="result-count">
-              {filter ? uiLabel(labels[filter]) : tr("全部媒体", "All media")} · {range}
-            </span>
-          )}
-          <div className="sorters">
-            {!mobile && <span>{loading ? "" : range}</span>}
-            {!home && !!rows.length && zones && (
-              <button
-                aria-label={tr("批量管理", "Select")}
-                title={tr("批量管理", "Select")}
-                className="batch-start glass-pill"
-                onClick={() => {
-                  clear();
-                  anchor.current = undefined;
-                  select(new Set());
-                }}
-              >
-                <ListChecks />
-                <span>{tr("批量管理", "Select")}</span>
-              </button>
+        !home && (
+          <>
+            <div className="library-toolbar">
+              <div className="segments">
+                {tabs.map((t) => (
+                  <button
+                    type="button"
+                    key={t}
+                    aria-pressed={tab === t}
+                    onClick={() => p.apply(gallery ? { state: t } : { filter: t })}
+                  >
+                    {tabLabel(t)}
+                  </button>
+                ))}
+              </div>
+              <div className="bar-actions">
+                <small>{countText}</small>
+                {items.length > 0 && (
+                  <button
+                    className="select-items"
+                    aria-label={tr("批量管理", "Select")}
+                    onClick={() => {
+                      clear();
+                      select(new Set());
+                    }}
+                  >
+                    <Square />
+                    {tr("选择", "Select")}
+                  </button>
+                )}
+                <button
+                  className="bar-filter"
+                  aria-label={tr("筛选", "Filter")}
+                  aria-expanded={panel === "filter"}
+                  onClick={() => toggle("filter")}
+                >
+                  <SlidersHorizontal />
+                  <span>{tr("筛选", "Filter")}</span>
+                </button>
+                <button
+                  className="bar-sort"
+                  aria-label={tr("排序", "Sort")}
+                  aria-expanded={panel === "sort"}
+                  onClick={() => toggle("sort")}
+                >
+                  <ArrowUpDown />
+                  <span>{sorts[p.sort]}</span>
+                  <ChevronDown />
+                </button>
+                <GlassTabs
+                  embedded
+                  compact
+                  label={tr("视图", "View")}
+                  index={Number(grid)}
+                  onChange={(i) => setGrid(!!i)}
+                  choices={[
+                    { label: tr("列表", "List"), icon: List },
+                    { label: tr("网格", "Grid"), icon: LayoutGrid },
+                  ]}
+                />
+                {!grid && !mobile && (
+                  <button
+                    aria-label={tr("列表设置", "List options")}
+                    title={tr("列表设置", "List options")}
+                    aria-expanded={panel === "columns"}
+                    onClick={() => toggle("columns")}
+                  >
+                    <Settings2 />
+                  </button>
+                )}
+                {!mobile && (
+                  <button aria-label={tr("刷新", "Refresh")} onClick={refresh}>
+                    <RefreshCw />
+                  </button>
+                )}
+                {more && (
+                  <FlowMenu
+                    className="icon-btn"
+                    label={tr("更多", "More")}
+                    trigger={<Ellipsis />}
+                    options={more}
+                  />
+                )}
+              </div>
+            </div>
+            {panel && (
+              <div className="library-popover glass-sheet">
+                {panel === "filter" ? (
+                  <Filters paging={p} done={() => setPanel("")} />
+                ) : panel === "sort" ? (
+                  <div className="library-options">
+                    <select
+                      aria-label={tr("排序方式", "Sort order")}
+                      value={p.sort}
+                      onChange={(e) => p.setSort(e.target.value)}
+                    >
+                      {Object.entries(sorts).map(([k, l]) => (
+                        <option key={k} value={k}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                    {!gallery && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={p.pin}
+                          onChange={(e) => p.apply({ pin: e.target.checked ? "1" : "0" })}
+                        />
+                        {tr("文件夹置顶", "Folders first")}
+                      </label>
+                    )}
+                  </div>
+                ) : (
+                  <div className="library-options">
+                    <select
+                      aria-label={tr("列表密度", "Density")}
+                      value={prefs.density}
+                      onChange={(e) => change({ ...prefs, density: +e.target.value })}
+                    >
+                      {[40, 48, 60].map((n, i) => (
+                        <option key={n} value={n}>
+                          {[tr("紧凑", "Compact"), tr("标准", "Standard"), tr("宽松", "Relaxed")][i]}
+                        </option>
+                      ))}
+                    </select>
+                    {columns.map((k) => (
+                      <label key={k}>
+                        <input
+                          type="checkbox"
+                          checked={prefs.columns[k]}
+                          onChange={(e) =>
+                            change({ ...prefs, columns: { ...prefs.columns, [k]: e.target.checked } })
+                          }
+                        />
+                        {names[k]}
+                      </label>
+                    ))}
+                    <button onClick={() => change(defaults)}>{tr("恢复默认", "Restore defaults")}</button>
+                  </div>
+                )}
+                <button className="icon-btn" onClick={() => setPanel("")} aria-label={tr("关闭", "Close")}>
+                  <X />
+                </button>
+              </div>
             )}
-            {!home && (
-              <FlowMenu
-                label={tr("排序 · ", "Sort · ") + sorts[sort].label}
-                className="sort glass-pill"
-                trigger={
-                  <>
-                    <ArrowDownWideNarrow />
-                    <span>{sorts[sort].label}</span>
-                    <ChevronDown />
-                  </>
-                }
-                options={sorts.map(({ label, icon }, i) => ({
-                  label,
-                  icon,
-                  active: i === sort,
-                  action: () => setSort(i),
-                }))}
-              />
+            {filtered && (
+              <div className="active-filters">
+                <span>
+                  {[
+                    keyword && "“" + keyword + "”",
+                    tag && "#" + tag,
+                    filter !== "all" && categories[filter],
+                    policies[params.get("state") || ""],
+                    params.get("ext"),
+                    params.has("since") && tr("时间范围", "Date range"),
+                    (params.has("minBytes") || params.has("maxBytes")) && tr("文件大小", "File size"),
+                    countText,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+                <button onClick={() => p.apply(blank)}>{tr("清除筛选", "Clear filters")} ×</button>
+              </div>
             )}
-            {more && (
-              <FlowMenu
-                className="icon-btn glass-pill"
-                label={tr("更多", "More")}
-                trigger={<Ellipsis />}
-                options={more}
-              />
+            {page === "media" && (
+              <small className="public-note">
+                {tr("图床文件可通过直链公开访问", "Anyone with a media link can open it")}
+              </small>
             )}
-            {mobile && searching && (
-              <button
-                aria-label={tr("切换视图", "Switch view")}
-                className="icon-btn"
-                onClick={() => setGrid(!grid)}
-              >
-                {grid ? <List /> : <LayoutGrid />}
-              </button>
+            {mobile && area && (
+              <div className="library-links">
+                <Link to="/admin/files">{tr("文档目录", "Documents")}</Link>
+                <Link to="/admin/pages">{tr("网页", "Pages")}</Link>
+                <Link to="/admin/favorites">{tr("收藏", "Favorites")}</Link>
+              </div>
             )}
-            {!mobile && (
-              <button
-                aria-label={tr("刷新", "Refresh")}
-                title={tr("刷新", "Refresh")}
-                className="icon-btn"
-                onClick={refresh}
-              >
-                <RefreshCw />
-              </button>
-            )}
-          </div>
-        </div>
+          </>
+        )
       )}
-      {tag && (
-        <button className="tag-filter glass-pill" onClick={paging.clearTag}>
-          #{tag} · {tr("清除筛选", "Clear filter")} ×
-        </button>
-      )}
-      {keyword && (
-        <p className="query-title">
-          “{keyword}
-          {tr("” 的搜索结果", "” search results")}
-        </p>
-      )}
-      <div className="storage-body" key={JSON.stringify([grid, filter, sort])}>
+      <div className="storage-body">
         {error ? (
           <div className="empty solid-content" role="alert">
-            <p>{error}</p>
-            <button className="primary" onClick={refresh}>
-              {tr("重试", "Retry")}
-            </button>
+            {error}
+            <button onClick={refresh}>{tr("重试", "Retry")}</button>
           </div>
         ) : loading ? (
-          <div className="empty solid-content loading" role="status">
-            {tr("正在读取…", "Loading…")}
-          </div>
-        ) : !rows.length && offset ? (
-          <p className="query-title">
-            {tr("本页已空，请返回上一页。", "This page is empty. Go back one page.")}
-          </p>
-        ) : !rows.length ? (
-          <button type="button" className="empty pick-files glass-chrome" onClick={pick}>
-            {filter || keyword || tag ? (
-              <>
-                <FileSearch />
-                {tr("没有匹配的项目 · 点击上传", "No matches · click to upload")}
-              </>
-            ) : (
-              <>
-                <CloudUpload />
-                <strong>
-                  {media ? tr("点击上传图片", "Choose images") : tr("点击上传文件", "Choose files")}
-                </strong>
-                <span>
-                  {mobile
-                    ? media
-                      ? tr("从设备选择图片", "Choose images on your device")
-                      : tr("从设备选择文件", "Choose files on your device")
-                    : tr("或将文件和文件夹拖到这里", "or drop files and folders here")}
-                </span>
-              </>
-            )}
-          </button>
+          <p role="status">{tr("正在读取…", "Loading…")}</p>
+        ) : !items.length ? (
+          filtered || offset || page === "favorites" ? (
+            <div className="empty solid-content">
+              <FileSearch />
+              {page === "favorites" && !filtered
+                ? tr("点击文件旁的星标即可收藏", "Star a file to save it here")
+                : tr("没有匹配的项目", "No matching items")}
+              {page === "favorites" && !filtered ? (
+                <Link to="/admin/all">{tr("浏览全部资产", "Browse all assets")}</Link>
+              ) : (
+                <button onClick={() => p.apply(blank)}>{tr("清除筛选", "Clear filters")}</button>
+              )}
+            </div>
+          ) : (
+            <button className="empty pick-files glass-chrome" onClick={pick}>
+              <CloudUpload />
+              <strong>
+                {page === "media" ? tr("点击上传图片", "Choose images") : tr("点击上传文件", "Choose files")}
+              </strong>
+              <span>
+                {page === "media"
+                  ? tr("图片直链公开可读", "Media links are public")
+                  : tr("文档默认私有", "Documents are private by default")}
+              </span>
+            </button>
+          )
         ) : (
-          // Mount a fresh surface so the optics observer sees the list after loading.
-          <div key="results" className={grid ? "asset-grid" : "asset-list glass-chrome"}>
+          <div className={grid ? (gallery ? "page-grid" : "asset-grid") : "asset-list glass-chrome"}>
             {!grid && (
               <div className="asset-line columns">
-                <span>{tr("名称", "Name")}</span>
-                <span>{tr("类型", "Type")}</span>
-                <span>{tr("大小", "Size")}</span>
-                <span>{tr("更新时间", "Updated")}</span>
-                <span>{tr("分享状态", "Sharing")}</span>
+                <button
+                  className="select-page"
+                  aria-label={tr("全选本页", "Select page")}
+                  onClick={() => (selection?.size === items.length ? select(undefined) : all())}
+                >
+                  {selection?.size === items.length ? <Check /> : <Square />}
+                </button>
+                <button onClick={() => p.setSort(p.sort === "az" ? "za" : "az")}>{tr("名称", "Name")}</button>
+                {columns.map((k) => (
+                  <div className={"column-heading col-" + k} key={k}>
+                    <span
+                      role="separator"
+                      title={tr("拖动调整列宽", "Drag to resize")}
+                      onPointerDown={(e) => {
+                        const start = e.clientX,
+                          width = prefs.widths[k];
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        e.currentTarget.onpointermove = (ev) =>
+                          change({
+                            ...prefs,
+                            widths: {
+                              ...prefs.widths,
+                              [k]: Math.min(
+                                210,
+                                Math.max(k === "type" ? 65 : 90, width + start - ev.clientX),
+                              ),
+                            },
+                          });
+                        e.currentTarget.onlostpointercapture = () => {
+                          (e.target as HTMLElement).onpointermove = null;
+                        };
+                      }}
+                    />
+                    <button
+                      onClick={() =>
+                        k === "access"
+                          ? toggle("filter")
+                          : p.setSort(
+                              k === "type"
+                                ? p.sort === "type"
+                                  ? "typeDesc"
+                                  : "type"
+                                : k === "bytes"
+                                  ? p.sort === "large"
+                                    ? "small"
+                                    : "large"
+                                  : p.sort === "recent"
+                                    ? "oldest"
+                                    : "recent",
+                            )
+                      }
+                    >
+                      {names[k]}
+                    </button>
+                  </div>
+                ))}
                 <span />
               </div>
             )}
-            {rows.map((item) => {
-              const chosen = selection ? selection.has(item.key) : active?.key === item.key;
-              const type = kind(item);
+            {items.map((item) => {
               const folder = !!item.is_folder;
-              const share = action.shares.byKey.get(item.key);
-              const shared = share?.status === "active";
-              const badge = action.shares.error
-                ? tr("状态未知", "Unknown")
-                : !action.shares.loaded
-                  ? tr("读取中", "Loading")
-                  : !shared
-                    ? tr("未分享", "Private")
-                    : share.requiresPassword
-                      ? tr("加密分享", "Protected")
-                      : tr("已分享", "Shared");
-              const count =
-                item.count === undefined
-                  ? tr("文件夹", "Folder")
-                  : item.count + tr(" 项", item.count === 1 ? " item" : " items");
+              const chosen = selection ? selection.has(item.key) : active?.key === item.key;
+              const share = action.shares.byKey.get(item.key),
+                live = share?.status === "active" ? share : undefined;
+              const selectBox = (
+                <button
+                  className="row-select"
+                  role="checkbox"
+                  aria-checked={selection?.has(item.key) ?? false}
+                  aria-label={tr("选择 ", "Select ") + item.name}
+                  onClick={(e) => mark(item, e.shiftKey)}
+                >
+                  {selection?.has(item.key) ? <Check /> : <Square />}
+                </button>
+              );
+              const badge = item.category === "files" ? tr("文档", "Files") : tr("图床", "Media");
+              const place =
+                badge +
+                (item.parent_prefix.slice(item.parent_prefix.indexOf("/") + 1)
+                  ? "/" + item.parent_prefix.slice(item.parent_prefix.indexOf("/") + 1, -1)
+                  : "");
+              const meta = [
+                folder ? item.count + tr(" 项", " items") : grid || mobile ? sizeLabel(item.size) : "",
+                mobile && !area ? shortDate(item.updated_at) : "",
+                sub ? place : "",
+                item.tags?.map((t) => "#" + t).join(" "),
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              const rightClick = (e: MouseEvent) => {
+                if (!mobile && !selection) {
+                  e.preventDefault();
+                  context({ key: item.key, x: e.clientX, y: e.clientY });
+                }
+              };
+              if (gallery && grid)
+                return (
+                  <div className="page-wrap" key={item.key + item.etag} onContextMenu={rightClick}>
+                    <Publication
+                      item={item}
+                      action={action}
+                      selected={chosen}
+                      menu={!selection ? menu(item) : undefined}
+                      selecting={!!selection}
+                      onSelect={(e) => choose(item, e)}
+                    />
+                    {selectBox}
+                  </div>
+                );
               return (
                 <div
-                  className={`asset ${grid ? "tile" : "asset-line"} ${chosen ? "selected" : ""}`}
                   key={item.key}
+                  className={"asset " + (grid ? "tile" : "asset-line") + (chosen ? " selected" : "")}
+                  onContextMenu={rightClick}
                 >
                   <button
                     className="hit"
+                    data-key={item.key}
                     aria-label={item.name}
-                    title={item.name}
+                    title={item.name + " · " + place}
                     aria-pressed={chosen}
                     onClick={(e) => choose(item, e)}
+                    onDoubleClick={() => !selection && action.quick(item)}
                   />
                   {grid && (
                     <div className="thumb">
                       <Preview item={item} />
-                      {!selection && (!folder || item.category === "files") && !mobile && (
-                        <div className="quick glass-badge">
-                          {item.category === "files" ? (
-                            <button onClick={() => action.shares.open(item)}>{tr("分享", "Share")}</button>
-                          ) : (
-                            [tr("直链", "URL"), "Markdown", "HTML"].map((label) => (
-                              <button key={label} onClick={() => action.copy(item, label)}>
-                                {label === "Markdown" ? "MD" : label}
-                              </button>
-                            ))
-                          )}
-                        </div>
-                      )}
                     </div>
                   )}
+                  {selectBox}
                   <div className="asset-name">
                     {!grid && <AssetIcon item={item} />}
+                    {!!item.starred && <Star className="is-starred" fill="currentColor" />}
                     <div>
-                      <strong>{item.name}</strong>
-                      {folder ? (
-                        <small>{count}</small>
-                      ) : grid || mobile ? (
-                        <small>
-                          {sizeLabel(item.size)} · {dateLabel(item.updated_at, true)}
-                        </small>
-                      ) : null}
-                      {Array.isArray(item.tags) && !!item.tags.length && (
-                        <small title={item.tags.join(" · ")}>{item.tags.map((t) => "#" + t).join(" ")}</small>
-                      )}
-                      {keyword && <small>{item.parent_prefix}</small>}
+                      <strong title={item.name}>{item.name}</strong>
+                      {meta && <small title={meta}>{meta}</small>}
                     </div>
-                    {!selection &&
-                      !grid &&
-                      type === "HTML" &&
-                      item.category === "files" &&
-                      action.preview(item) && (
-                        <a
-                          className="preview-link"
-                          href={action.preview(item)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <Eye />
-                          {tr("预览", "Preview")}
-                        </a>
-                      )}
                   </div>
                   {!grid && (
                     <>
-                      <span className="type">{uiLabel(type)}</span>
-                      <span className="bytes">{folder ? "—" : sizeLabel(item.size)}</span>
-                      <time>{dateLabel(item.updated_at)}</time>
-                      {!selection && item.category === "files" ? (
-                        <button
-                          className={"share-status" + (shared ? " live" : "")}
-                          onClick={() => action.shares.open(item)}
-                          aria-label={item.name + " " + badge}
-                        >
-                          {shared ? share.requiresPassword ? <LockKeyhole /> : <Link2 /> : <Link2Off />}
-                          {badge}
-                        </button>
-                      ) : (
-                        <span className="share-status">
-                          {selection ? "" : !folder ? tr("公开直链", "Public URL") : "—"}
-                        </span>
-                      )}
+                      <span className="type col-type">
+                        {kind(item) === "文件夹"
+                          ? tr("文件夹", "Folder")
+                          : kind(item) === "图片"
+                            ? tr("图片", "Image")
+                            : kind(item) === "视频"
+                              ? tr("视频", "Video")
+                              : kind(item)}
+                      </span>
+                      <span className="bytes col-bytes">{folder ? "—" : sizeLabel(item.size)}</span>
+                      <time className="col-time" title={dateLabel(item.updated_at)}>
+                        {shortDate(item.updated_at)}
+                      </time>
                     </>
                   )}
-                  {!selection && mobile && folder && item.category === "files" && (
-                    <button
-                      className="folder-share"
-                      aria-label={tr("分享文件夹 ", "Share folder ") + item.name}
-                      onClick={() => action.shares.open(item)}
-                    >
-                      {shared ? <Link2 /> : <Share2 />}
-                    </button>
-                  )}
-                  {selection ? (
-                    <span className="batch-mark">{chosen && <Check />}</span>
-                  ) : mobile ? (
-                    grid ? null : (
-                      <ChevronRight className="next" />
-                    )
-                  ) : (
-                    <FlowMenu
-                      label={item.name + tr(" 更多操作", " More actions")}
-                      trigger={<Ellipsis />}
-                      options={action.menu(item)}
-                    />
-                  )}
+                  <div className="col-access">{!selection && <Access item={item} action={action} />}</div>
+                  <div className="inline-tools">
+                    {!selection && (
+                      <>
+                        <div className="row-quick">
+                          <StarButton item={item} action={action} />
+                          {live && (
+                            <button
+                              className="mini-action"
+                              title={tr("以访客身份查看", "View as visitor")}
+                              aria-label={tr("以访客身份查看", "View as visitor")}
+                              onClick={() => window.open(live.url, "_blank", "noopener,noreferrer")}
+                            >
+                              <ExternalLink />
+                            </button>
+                          )}
+                          {!live && (
+                            <button
+                              className="mini-action"
+                              title={tr("打开", "Open")}
+                              aria-label={tr("打开", "Open")}
+                              onClick={() => action.quick(item)}
+                            >
+                              <Eye />
+                            </button>
+                          )}
+                          {live?.pageUrl && live.allowDownload && (
+                            <button
+                              type="button"
+                              className="mini-action"
+                              title={tr("复制给 Agent", "Copy for Agent")}
+                              aria-label={tr("复制给 Agent", "Copy for Agent")}
+                              onClick={() => action.shares.copyAgent(live)}
+                            >
+                              <Bot />
+                            </button>
+                          )}
+                        </div>
+                        <QuickCopy item={item} action={action} />
+                        {menu(item)}
+                      </>
+                    )}
+                  </div>
                 </div>
               );
             })}
           </div>
         )}
       </div>
-      {!home && !selection && !loading && !error && (offset > 0 || hasNext) && (
-        <nav className="m8-paging glass-pill" aria-label={tr("文件分页", "File pages")}>
-          <button disabled={!offset} onClick={() => move(-1)}>
+      {!home && !selection && (offset > 0 || p.hasNext) && (
+        <nav className="m8-paging glass-pill">
+          <button disabled={!offset} onClick={() => p.move(-1)}>
             {tr("上一页", "Previous")}
           </button>
-          <span>
-            {tr("第 ", "Page ")}
-            {Math.floor(offset / limit) + 1}
-            {tr(" 页", "")}
-          </span>
-          <button disabled={!hasNext} onClick={() => move(1)}>
+          <span>{range}</span>
+          <button disabled={!p.hasNext} onClick={() => p.move(1)}>
             {tr("下一页", "Next")}
           </button>
         </nav>
       )}
-    </>
+    </section>
   );
 }

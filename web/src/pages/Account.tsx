@@ -1,4 +1,5 @@
 import { LanguageSwitch } from "../components/Identity";
+import { ChartNoAxesCombined, Star, Globe } from "lucide-react";
 import { tr } from "../i18n";
 import { lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
@@ -37,6 +38,21 @@ export function Account({
           <Link to="/admin/all">
             <Files />
             {tr("全部资产", "All assets")}
+            <ChevronRight />
+          </Link>
+          <Link to="/admin/pages">
+            <Globe />
+            {tr("网页", "Pages")}
+            <ChevronRight />
+          </Link>
+          <Link to="/admin/favorites">
+            <Star />
+            {tr("收藏", "Favorites")}
+            <ChevronRight />
+          </Link>
+          <Link to="/admin/analytics">
+            <ChartNoAxesCombined />
+            {tr("访问统计", "Analytics")}
             <ChevronRight />
           </Link>
           <Link to="/admin/trash">
