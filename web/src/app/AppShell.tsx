@@ -277,7 +277,13 @@ export function AppShell() {
     }
     if (item.category === "files" && /\.html?$/i.test(item.name)) {
       const share = shares.byKey.get(item.key);
-      const url = share?.status === "active" ? share.url : action.preview(item);
+      const released = shares.published.get(item.key);
+      const url =
+        released?.renderMode === "interactive"
+          ? released.url
+          : share?.status === "active"
+            ? share.url
+            : action.preview(item);
       if (url) {
         window.open(url, "_blank", "noopener,noreferrer");
         return;
@@ -369,16 +375,40 @@ export function AppShell() {
           });
       }
       const live = shares.byKey.get(item.key);
+      const release = shares.published.get(item.key);
+      if (release)
+        options.push({
+          icon: Link2,
+          label:
+            release.renderMode === "interactive"
+              ? tr("复制交互链接", "Copy interactive link")
+              : tr("复制下载链接", "Copy download link"),
+          action: () =>
+            void navigator.clipboard
+              .writeText(release.url)
+              .then(() => shares.notify(tr("链接已复制", "Link copied")))
+              .catch(() => shares.open(item)),
+        });
       if (live?.status === "active") {
         options.push(
           {
             icon: ExternalLink,
             label: tr("以访客身份查看", "View as visitor"),
             action: () => {
-              window.open(live.url, "_blank", "noopener,noreferrer");
+              window.open(
+                release?.renderMode === "interactive" ? release.url : live.url,
+                "_blank",
+                "noopener,noreferrer",
+              );
             },
           },
-          { icon: Link2, label: tr("复制分享链接", "Copy share link"), action: () => void shares.copy(live) },
+          {
+            icon: Link2,
+            label: /\.html?$/i.test(item.name)
+              ? tr("复制静态链接", "Copy reading link")
+              : tr("复制分享链接", "Copy share link"),
+            action: () => void shares.copy(live),
+          },
         );
         if (live.pageUrl && live.allowDownload)
           options.push({
@@ -593,6 +623,7 @@ export function AppShell() {
         </Suspense>
       )}
       <UploadCenter
+        onShare={shares.open}
         onTasks={setTasks}
         onHidden={setHiddenQueue}
         ref={queue}

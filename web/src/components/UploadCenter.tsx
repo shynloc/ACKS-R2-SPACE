@@ -2,6 +2,7 @@ import { type ResumableUpload, objectName, parentPrefix } from "@shared";
 import { uiLabel, tr } from "../i18n";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import {
+  Share2,
   Pause,
   Play,
   FolderOpen,
@@ -40,6 +41,7 @@ type Job = {
 export type Queue = { show: () => void; add: (sources: Source[], target: Target) => void };
 type Props = {
   ref: Ref<Queue>;
+  onShare: (item: { key: string; name: string }) => void;
   onTasks: (count: number) => void;
   onHidden: (hidden: boolean) => void;
   notify: (message: string, error?: boolean) => void;
@@ -58,7 +60,7 @@ export function percent(job: Pick<Job, "loaded" | "total" | "phase">) {
       ? Math.min(99, Math.floor((job.loaded / job.total) * 100))
       : 0;
 }
-export function UploadCenter({ ref, notify, refresh, onHidden, onTasks }: Props) {
+export function UploadCenter({ ref, notify, refresh, onHidden, onTasks, onShare }: Props) {
   const [hidden, setHidden] = useState(false);
   function hide(value: boolean) {
     setHidden(value);
@@ -94,16 +96,18 @@ export function UploadCenter({ ref, notify, refresh, onHidden, onTasks }: Props)
           signal: controller.signal,
         });
         if (controller.signal.aborted || !items.length) return;
-        const recovered = items.map((session): Job => ({
-          id: ++seq.current,
-          session,
-          source: { path: objectName(session.key) },
-          target: { category: session.category, prefix: parentPrefix(session.key) },
-          name: objectName(session.key),
-          phase: "待选择",
-          total: session.total_size,
-          loaded: session.received_bytes,
-        }));
+        const recovered = items.map(
+          (session): Job => ({
+            id: ++seq.current,
+            session,
+            source: { path: objectName(session.key) },
+            target: { category: session.category, prefix: parentPrefix(session.key) },
+            name: objectName(session.key),
+            phase: "待选择",
+            total: session.total_size,
+            loaded: session.received_bytes,
+          }),
+        );
         setJobs((list) => [
           ...list,
           ...recovered.filter((r) => !list.some((j) => j.session?.upload_id === r.session?.upload_id)),
@@ -443,6 +447,18 @@ export function UploadCenter({ ref, notify, refresh, onHidden, onTasks }: Props)
                       })}
                     </small>
                   </div>
+                )}
+                {job.phase === "完成" && job.target.category === "files" && /\.html?$/i.test(job.name) && (
+                  <button
+                    type="button"
+                    className="retry"
+                    onClick={() =>
+                      onShare({ key: job.target.prefix + job.name, name: job.name.split("/").pop()! })
+                    }
+                  >
+                    <Share2 />
+                    {tr("分享", "Share")}
+                  </button>
                 )}
                 {job.reason && <p role="alert">{job.reason}</p>}
                 {job.session && job.phase === "上传中" && (

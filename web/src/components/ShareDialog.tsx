@@ -1,3 +1,4 @@
+import { HtmlRelease, ShareModes, useHtmlSharing } from "./HtmlSharing";
 import { tr } from "../i18n";
 import { TicketButton } from "./Ticket";
 import { displayShareUrl } from "@shared";
@@ -169,7 +170,11 @@ export function ShareDialog({
   const canRead =
     /\.(html?|md|markdown|txt|csv|json|log|xml|ya?ml|pdf|docx)$/i.test(target.name) &&
     !target.key.endsWith("/");
-  const inspect = usePreflight(target.key, canRead && !target.copyOnly);
+  const html = useHtmlSharing(target);
+  const inspect = usePreflight(
+    target.key,
+    canRead && !target.copyOnly && !html.pending && html.mode === "document",
+  );
   const [note, setNote] = useState(share?.note ?? "");
   const [error, setError] = useState("");
   const folder = target.key.endsWith("/");
@@ -212,13 +217,15 @@ export function ShareDialog({
   }, []);
   const title = target.copyOnly
     ? tr("复制链接与提取码", "Copy link and code")
-    : result
-      ? share
-        ? tr("分享已更新", "Share updated")
-        : tr("分享已创建", "Share created")
-      : share
-        ? tr("编辑分享", "Edit share")
-        : tr("创建分享", "Create share");
+    : html.html && !result
+      ? tr("分享网页", "Share HTML")
+      : result
+        ? share
+          ? tr("分享已更新", "Share updated")
+          : tr("分享已创建", "Share created")
+        : share
+          ? tr("编辑分享", "Edit share")
+          : tr("创建分享", "Create share");
   async function submit() {
     setBusy(true);
     setError("");
@@ -287,7 +294,20 @@ export function ShareDialog({
         <Link2 />
         <strong>{target.name}</strong>
       </div>
-      {result ? (
+      {html.html && !html.complete && !result && <ShareModes state={html} busy={busy} />}
+      {html.pending ? null : html.mode !== "document" && html.data ? (
+        <HtmlRelease
+          finish={html.finish}
+          key={html.mode}
+          target={target}
+          mode={html.mode}
+          data={html.data}
+          tools={tools}
+          busy={busy}
+          setBusy={setBusy}
+          close={close}
+        />
+      ) : result ? (
         <div className="share-result">
           <small>
             {expiryLabel(result)} ·{" "}
@@ -317,6 +337,7 @@ export function ShareDialog({
         >
           {!target.copyOnly && (
             <>
+              {html.html && share?.status === "active" && <CopyLinks share={share} tools={tools} />}
               {folder && (
                 <section className="member-picker">
                   <h3>{tr("选择要分享的文件 · ", "Choose files · ") + selected.length + "/40"}</h3>

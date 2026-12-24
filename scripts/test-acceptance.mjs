@@ -92,6 +92,7 @@ function prepare() {
         APP_VERSION: template.vars.APP_VERSION,
         PUBLIC_BASE_URL: "https://workspace.example.com",
         PREVIEW_BASE_URL: "https://preview.example.com",
+        PUBLISH_ORIGIN: "https://pages.example.org",
         FILES_PREFIX: "files/",
         MEDIA_PREFIX: "media/",
         SYSTEM_PREFIX: "_system/",
@@ -588,6 +589,99 @@ async function exercise(origin, page, guest) {
   await oauth(origin, page);
 }
 
+async function htmlSharing(page, origin) {
+  step = "html-sharing";
+  const name = "winter-demo.html";
+  await page.goto(origin + "/admin/files", { waitUntil: "networkidle" });
+  await page
+    .locator("input[type=file][multiple]:not([accept]):not([webkitdirectory])")
+    .first()
+    .setInputFiles({
+      name,
+      mimeType: "text/html",
+      buffer: Buffer.from("<h1>Winter</h1><canvas></canvas><script>document.title='Ready'</script>"),
+    });
+  await button(page.locator(".queue"), "Share").click();
+  const dialog = page.locator(".share-dialog");
+  const done = async () => {
+    await button(dialog, "Done").click();
+    await dialog.waitFor({ state: "detached" });
+  };
+  await button(dialog, "Publish interactive page and copy").waitFor();
+  assert.equal(await button(dialog, "Interactive").getAttribute("aria-pressed"), "true");
+  await button(dialog, "Reader").click();
+  await button(dialog, "Create share link").waitFor();
+  await button(dialog, "Download").click();
+  await button(dialog, "Create download link and copy").waitFor();
+  await button(dialog, "Interactive").click();
+  await button(dialog, "Publish interactive page and copy").click();
+  const address = dialog.locator(".live-link a");
+  const url = await address.getAttribute("href");
+  assert.match(url, /^https:\/\/pages\.example\.org\/web-[a-f0-9]{32}\/$/);
+  await done();
+  const changed = await page.request.put(origin + "/api/objects?key=files%2F" + name, {
+    headers: { origin, "content-type": "text/html" },
+    data: "<h1>Second</h1><script>document.title='Ready'</script>",
+  });
+  assert.equal(changed.status(), 200);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.reload({ waitUntil: "networkidle" });
+  const item = page.locator(".asset, .pub").filter({ hasText: name }).first();
+  await item.locator(".share-status").click();
+  await button(dialog, "Update and copy").waitFor();
+  assert.equal(await address.getAttribute("href"), url);
+  assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await button(dialog, "Update and copy").click();
+  await dialog.getByText("Updated at the same URL").waitFor();
+  assert.equal(await address.getAttribute("href"), url);
+  await done();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const items = (await (await page.request.get(origin + "/api/shares/publications")).json()).items;
+  assert.equal(items.length, 1);
+  assert.equal(items[0].revision, 2);
+  await page
+    .locator("input[type=file][multiple]:not([accept]):not([webkitdirectory])")
+    .first()
+    .setInputFiles({
+      name,
+      mimeType: "text/html",
+      buffer: Buffer.from("<canvas></canvas><script>document.title='Third'</script>"),
+    });
+  await button(page.locator(".queue"), "Share").click();
+  const picker = dialog.getByLabel("Select link");
+  await picker.waitFor();
+  assert.equal(await picker.inputValue(), "");
+  await picker.selectOption(items[0].id);
+  await button(dialog, "Update and copy").click();
+  await dialog.getByText("Updated at the same URL").waitFor();
+  assert.equal(await address.getAttribute("href"), url);
+  await done();
+  await page.reload({ waitUntil: "networkidle" });
+  await page
+    .locator(".asset, .pub")
+    .filter({ hasText: "winter-demo (2).html" })
+    .first()
+    .locator(".share-status")
+    .click();
+  assert.equal(await address.getAttribute("href"), url);
+  await button(dialog, "Download").click();
+  await button(dialog, "Create download link and copy").click();
+  const download = await address.getAttribute("href");
+  assert(download && download !== url);
+  await done();
+  const updatedItem = page.locator(".asset, .pub").filter({ hasText: "winter-demo (2).html" }).first();
+  await updatedItem.locator(".share-status").click();
+  await button(dialog, "Download").click();
+  await address.waitFor();
+  page.once("dialog", (d) => d.accept());
+  await button(dialog, "Revoke link").click();
+  await dialog.waitFor({ state: "detached" });
+  const links = (await (await page.request.get(origin + "/api/shares/publications")).json()).items;
+  assert(links.some((p) => p.url === download && p.status === "revoked"));
+  assert(links.some((p) => p.url === url && p.status === "active"));
+  step = "";
+}
+
 async function run() {
   prepare();
   const source = join(root, "source"),
@@ -649,6 +743,7 @@ async function run() {
     assert.equal((await guest.request.get(next + "/api/public/shares/" + file + "/content")).status(), 404);
     const grants = await (await admin.request.get(next + "/api/access")).json();
     assert.equal(grants.clients.length + grants.pats.length, 0);
+    await htmlSharing(admin, next);
   });
   assert.equal(errors, 0);
   pass();

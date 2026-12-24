@@ -41,6 +41,7 @@ const publishSchema = z.strictObject({
   ...publishFields,
   key,
   allowDownload: z.literal(true).optional(),
+  restore: z.literal(true).optional(),
   renderMode: z.enum(["interactive", "download"]),
 });
 const changeSchema = z.strictObject({
@@ -122,12 +123,13 @@ async function access(env: Env, id: string, data: z.infer<typeof controlSchema>,
   return { until, hash };
 }
 const controlSchema = z.object(controls);
-async function list(env: Env, id?: string) {
+async function list(env: Env, id?: string, source?: string) {
   if (!domain(env) && !fixedOrigin(env)) return { enabled: false, items: [] };
   if (!id) {
-    const rows = await env.DB.prepare(
-      "SELECT * FROM web_publications ORDER BY updated DESC,id",
-    ).all<Project>();
+    const query = env.DB.prepare(
+      "SELECT * FROM web_publications" + (source ? " WHERE source=?" : "") + " ORDER BY updated DESC,id",
+    );
+    const rows = await (source ? query.bind(source) : query).all<Project>();
     return { enabled: true, items: rows.results.map((p) => info(env, p)) };
   }
   const p = await project(env, id);
@@ -167,6 +169,7 @@ async function publish(env: Env, input: unknown) {
     )
   )
     fail(400, "外部来源不得包含工作台、预览站或发布站。");
+  if (data.restore && !old) fail(400, "恢复链接时需要 projectId。");
   if (old) {
     checkRevision(old, data.expectedRevision);
     if (old.mode !== data.renderMode) fail(400, "不同发布模式请新建项目。");
@@ -217,8 +220,8 @@ async function publish(env: Env, input: unknown) {
     }
     const write = old
       ? env.DB.prepare(
-          "UPDATE web_publications SET current=?,source=?,password_hash=?,expires_at=?,revision=revision+1,updated=? WHERE id=? AND revision=?",
-        ).bind(version, data.key, hash, until, now(), id, old.revision)
+          "UPDATE web_publications SET current=?,source=?,password_hash=?,expires_at=?,active=?,revision=revision+1,updated=? WHERE id=? AND revision=?",
+        ).bind(version, data.key, hash, until, data.restore ? 1 : old.active, now(), id, old.revision)
       : env.DB.prepare(
           "INSERT INTO web_publications(id,source,mode,current,password_hash,expires_at,updated) VALUES(?,?,?,?,?,?,?)",
         ).bind(id, data.key, data.renderMode, version, hash, until, now());
@@ -290,7 +293,7 @@ publications.onError((err, c) => {
 });
 const base = "/api/shares/publications";
 publications.use(base + "/*", bodyLimit({ maxSize: 400000 }));
-publications.get(base, async (c) => c.json(await list(c.env, c.req.query("id"))));
+publications.get(base, async (c) => c.json(await list(c.env, c.req.query("id"), c.req.query("key"))));
 publications.post(base, async (c) => c.json(await publish(c.env, await c.req.json())));
 publications.patch(base + "/:id", async (c) =>
   c.json(await change(c.env, c.req.param("id")!, await c.req.json())),
@@ -490,17 +493,22 @@ publications.get(base + "/sources", async (c) => {
     .all();
   return c.json({ items: rows.results });
 });
-publications.get(base + "/inspect", async (c) => {
-  const key = c.req.query("key") ?? "",
-    s = new Storage(c.env);
+// Read a bounded sample without parsing or executing the page, including large single-file apps.
+export async function inspectHtml(s: Storage, key: string) {
   if (s.file(key) !== "files" || !/\.html?$/i.test(key)) fail(400, "请选择 HTML");
+  const obj = await s.get(key, { offset: 0, length: 65536 });
+  if (!obj) fail(404, "未找到 HTML。");
+  const sample = await obj.text();
+  const interactive =
+    /<(?:script|canvas|video|audio|form|input|button)\b|\son\w+\s*=|\b(?:WebGL(?:2)?RenderingContext|WebGLRenderer)\b/i.test(
+      sample,
+    );
+  return { interactive, entryEtag: obj.etag, ...(await list(s.env, undefined, key)) };
+}
+publications.get(base + "/inspect", async (c) => {
+  const s = new Storage(c.env);
   try {
-    const obj = await s.get(key, { offset: 0, length: 65536 });
-    if (!obj) fail(404, "未找到 HTML。");
-    const sample = await obj.text();
-    return c.json({
-      interactive: /<(script|canvas|svg|video|audio|form|input|button)\b|\son\w+\s*=/i.test(sample),
-    });
+    return c.json(await inspectHtml(s, c.req.query("key") ?? ""));
   } finally {
     await s.flushUsage();
   }

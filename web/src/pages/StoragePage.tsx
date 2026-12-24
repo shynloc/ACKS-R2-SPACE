@@ -794,7 +794,14 @@ export function StoragePage({
                               className="mini-action"
                               title={tr("以访客身份查看", "View as visitor")}
                               aria-label={tr("以访客身份查看", "View as visitor")}
-                              onClick={() => window.open(live.url, "_blank", "noopener,noreferrer")}
+                              onClick={() => {
+                                const web = action.shares.published.get(item.key);
+                                window.open(
+                                  web?.renderMode === "interactive" ? web.url : live.url,
+                                  "_blank",
+                                  "noopener,noreferrer",
+                                );
+                              }}
                             >
                               <ExternalLink />
                             </button>

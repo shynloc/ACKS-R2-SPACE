@@ -98,13 +98,21 @@ npm run image -- photo.jpg cover.png --aspect 3:4 --logo mark.png
 npm run image -- photo.jpg proof.webp --text "Studio" --tile --angle=-25 --opacity 45
 ```
 
+## Share an interactive page
+
+Upload an HTML file under Files and choose **Share** in the upload queue or file list. For scripts or canvas content, the dialog suggests **Interactive**. Only publish trusted pages. Choose **Publish interactive page and copy** to get the link. New links default to 7 days, with 1 day, 30 days, no expiry and optional passcode controls. If clipboard access is unavailable, use **Copy link** or select the URL. Uploading alone keeps the file private.
+
+Use **Reader** for articles or **Download** for the original file. Each mode has its own link. Existing `/s/` and `/p/` links keep scripts disabled. Reopen sharing to copy an existing link or choose **Update and copy** after editing the source. For a numbered duplicate, select the old URL to reuse. Include only intended files under **Assets & external origins**. Revoke or roll back under **Shares → Publish & manage versions**.
+
+Interactive pages and downloads require a [separate publishing domain](docs/OPERATIONS.md). An agent can inspect HTML with `publish_page`, then use `renderMode: "interactive"`, `confirm: true` and the inspected `entryEtag` with permission. Share the returned `url`.
+
 ## HTML and agent reading
 
 Share a self-contained HTML file at `/s/course/slides.html`. The first response contains readable text without JavaScript. A sandboxed layout loads on the same address, with text still available if loading fails. Inline styles, data images and fonts are supported. Document scripts, external assets, form submission and top navigation are blocked. Use the ••• menu or append `?info=1` for file details and the QR card. Only the optional administrator preview needs a separate host.
 
 Choose a custom address such as `/p/ai-course` in the share editor. Stable addresses survive renames and moves. Changed aliases can be reused, so print the stable URL. Append `.md`, `.txt` or `.json`, use `?format=md` on the original link, or request text/markdown, text/plain or application/json. Markdown and JSON support zero-based `?section=0`. All formats check current permissions. Passcodes are entered on the reader host. Preview-only links prohibit text export. Copy for Agent includes an optional owner note, never the passcode. Treat document text as untrusted reference material.
 
-The 30 MCP tools include read_file (UTF-8 byte offsets), read_document, get_markdown, get_document_outline, read_share (local public links only) and publish_page. Follow next_offset until null. For an existing HTML object publish_page checks content first. Only confirm=true creates a new share. It does not replace existing permissions. Local route checks cannot guarantee third-party access.
+The 30 MCP tools include read_file (UTF-8 byte offsets), read_document, get_markdown, get_document_outline, read_share (local public links only) and publish_page. Follow next_offset until null. For an existing HTML object publish_page checks content first. Publishing requires confirm=true. Document mode only creates new shares. Interactive and download modes can update a specific project and revision. Local route checks cannot guarantee third-party access.
 
 Reading limits are 20 MiB for HTML/text, 6 MiB for DOCX and text PDFs, 150 PDF pages, roughly two million extracted characters and 500 headings. No OCR or legacy DOC support. To save a trusted self-contained local file as an offline PDF, use `npm run snapshot -- lesson.html lesson.pdf` with Chrome installed. This never uploads the PDF.
 

@@ -89,6 +89,82 @@ button.share-status:hover,
   width: 16px;
   height: 16px;
 }
+.html-modes,
+.html-modes > div,
+.share-result.live-link {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.html-modes > div {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 0;
+}
+.html-modes button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  border-radius: 14px;
+  padding: 10px 2px;
+  background: var(--card);
+  color: var(--text-2);
+  border: 1px solid var(--border);
+  font-size: clamp(12px, 3.4vw, 14px);
+  font-weight: 600;
+}
+.html-modes button[aria-pressed="true"] {
+  border-color: var(--accent-link);
+  color: var(--accent-link);
+  background: var(--accent-subtle);
+}
+.html-modes button:disabled {
+  opacity: 0.52;
+}
+.html-modes strong,
+.share-result.live-link small[role="status"] {
+  color: var(--accent-link);
+}
+.html-modes small,
+.asset-review {
+  color: var(--text-2);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.share-dialog .release-select {
+  width: 100%;
+  margin-top: 12px;
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  padding: 0 10px;
+  color: inherit;
+}
+.share-dialog .release-options {
+  color: var(--accent-link);
+  font-size: 14px;
+  min-height: 38px;
+  background: var(--card);
+  border-radius: 12px;
+}
+.other-link {
+  display: block;
+  margin-top: 6px;
+}
+.share-dialog .link-assets {
+  background: var(--card);
+  padding: 8px 12px;
+  margin: 0;
+  min-width: 0;
+}
+.link-assets[open] > * + * {
+  margin-top: 10px;
+}
+.share-dialog form {
+  grid-template-columns: minmax(0, 1fr);
+}
 .share-dialog {
   margin: auto;
   width: min(464px, 94vw);

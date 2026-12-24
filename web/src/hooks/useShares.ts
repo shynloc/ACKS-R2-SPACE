@@ -1,16 +1,25 @@
+import type { Project } from "../components/Publications";
 import { tr } from "../i18n";
 import { readableShareUrl } from "@shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Share, ShareChanges } from "@shared";
 import { api, errorText, type Item } from "../lib/storage";
 
-export type Editor = { key: string; name: string; share?: Share; restore?: boolean; copyOnly?: boolean };
+export type Editor = {
+  key: string;
+  name: string;
+  share?: Share;
+  fromFile?: boolean;
+  restore?: boolean;
+  copyOnly?: boolean;
+};
 export type ShareTools = ReturnType<typeof useShares>;
 export function useShares(
   revision: number,
   pathname: string,
   notify: (text: string, error?: boolean) => void,
 ) {
+  const [releases, setReleases] = useState<Project[]>([]);
   const [items, setItems] = useState<Share[]>([]);
   const [editing, setEditing] = useState<Editor>();
   const [error, setError] = useState("");
@@ -24,6 +33,13 @@ export function useShares(
     if (!needsShares) return;
     const controller = new AbortController();
     const id = ++version.current;
+    api<{ items: Project[] }>("shares/publications", { signal: controller.signal })
+      .then((data) => {
+        if (id === version.current && !controller.signal.aborted) setReleases(data.items);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setReleases([]);
+      });
     api<{ items: Share[] }>("shares", { signal: controller.signal })
       .then((data) => {
         if (id !== version.current || controller.signal.aborted) return;
@@ -48,9 +64,24 @@ export function useShares(
     };
   }, [needsShares]);
   const byKey = useMemo(() => new Map(items.map((item) => [item.key, item])), [items]);
-  function open(item: Item) {
+  const published = useMemo(() => {
+    const map = new Map<string, Project>();
+    for (const p of releases) {
+      if (p.status !== "active") continue;
+      const prev = map.get(p.key);
+      if (!prev || (prev.renderMode === "download" && p.renderMode === "interactive")) map.set(p.key, p);
+    }
+    return map;
+  }, [releases]);
+  function open(item: Pick<Item, "key" | "name">) {
     const share = byKey.get(item.key);
-    setEditing({ key: item.key, name: item.name, share, restore: !!share && share.status !== "active" });
+    setEditing({
+      key: item.key,
+      name: item.name,
+      share,
+      fromFile: true,
+      restore: !!share && share.status !== "active",
+    });
   }
   function edit(share: Share) {
     setEditing({ key: share.key, name: share.name, share });
@@ -169,6 +200,8 @@ export function useShares(
     open,
     edit,
     byKey,
+    published,
+    releases,
     save,
     remove,
     copy,

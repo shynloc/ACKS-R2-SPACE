@@ -4,8 +4,8 @@ import { api, post, sizeLabel, errorText, copyLinks } from "../lib/storage";
 import type { ShareTools } from "../hooks/useShares";
 import "./publications.css";
 
-type Mode = "interactive" | "download" | "document";
-type Project = {
+export type Mode = "interactive" | "download" | "document";
+export type Project = {
   id: string;
   key: string;
   url: string;
@@ -16,10 +16,10 @@ type Project = {
   expiresAt: number | null;
   requiresPassword: boolean;
 };
-type FileRef = { key: string; etag: string; size: number };
+export type FileRef = { key: string; etag: string; size: number };
 type Snapshot = { version: string; created: number; entry: string; files: number; origins: string };
-type Detail = { latest: FileRef[]; share: Project; files: FileRef[]; versions: Snapshot[] };
-const base = "shares/publications";
+export type Detail = { latest: FileRef[]; share: Project; files: FileRef[]; versions: Snapshot[] };
+export const base = "shares/publications";
 const modes = {
   document: () => tr("静态文档", "Document"),
   interactive: () => tr("交互网页", "Interactive"),
@@ -40,13 +40,9 @@ function Manager({ tools }: { tools: ShareTools }) {
   const [items, setItems] = useState<Project[]>([]),
     [enabled, setEnabled] = useState(false),
     [detail, setDetail] = useState<Detail>();
-  const [sources, setSources] = useState<FileRef[]>([]),
-    [entry, setEntry] = useState<FileRef>(),
+  const [entry, setEntry] = useState<FileRef>(),
     [assets, setAssets] = useState<FileRef[]>([]);
-  const [query, setQuery] = useState(""),
-    [more, setMore] = useState(false),
-    [cursor, setCursor] = useState(""),
-    [origins, setOrigins] = useState("");
+  const [origins, setOrigins] = useState("");
   const [mode, setMode] = useState<Mode>("document"),
     [code, setCode] = useState(""),
     [clear, setClear] = useState(false),
@@ -72,6 +68,7 @@ function Manager({ tools }: { tools: ShareTools }) {
     const r = await api<{ enabled: boolean; items: Project[] }>(base);
     setEnabled(r.enabled);
     setItems(r.items);
+    if (id) tools.refresh();
     const d = id ? await api<Detail>(base + "?id=" + id) : undefined;
     setDetail(d);
     const latest = d?.files.map((f) => d.latest.find((x) => x.key === f.key) ?? f) ?? [];
@@ -79,8 +76,6 @@ function Manager({ tools }: { tools: ShareTools }) {
     setAssets(latest.slice(1));
     setMode(d?.share.renderMode ?? "document");
     setOrigins(d ? JSON.parse(d.versions.find((v) => v.version === d.share.version)!.origins).join(" ") : "");
-    setQuery("");
-    setCursor("");
     setTick((t) => t + 1);
     setDays("");
     setCode("");
@@ -89,26 +84,6 @@ function Manager({ tools }: { tools: ShareTools }) {
   useEffect(() => {
     void run(() => reload());
   }, []);
-  useEffect(() => {
-    const ctrl = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const qs = new URLSearchParams({ q: query, after: cursor });
-        if (entry) qs.set("folder", folder(entry.key));
-        const r = await api<{ items: FileRef[] }>(base + "/sources?" + qs, { signal: ctrl.signal });
-        if (!ctrl.signal.aborted) {
-          setSources(r.items);
-          setMore(r.items.length === 100);
-        }
-      } catch (e) {
-        if (!ctrl.signal.aborted) notify(e);
-      }
-    }, 180);
-    return () => {
-      ctrl.abort();
-      clearTimeout(timer);
-    };
-  }, [query, entry, cursor, tick]);
   useEffect(() => {
     setSuggest(false);
     if (!entry || !/\.html?$/i.test(entry.key)) return;
@@ -165,9 +140,7 @@ function Manager({ tools }: { tools: ShareTools }) {
   const replace = () => {
     setEntry(undefined);
     setAssets([]);
-    setCursor("");
-    setQuery("");
-    setSources([]);
+    setTick((t) => t + 1);
   };
   return (
     <fieldset disabled={busy}>
@@ -274,92 +247,16 @@ function Manager({ tools }: { tools: ShareTools }) {
           )}
         </p>
       )}
-      {(!entry || mode === "interactive") && (
-        <>
-          <input
-            type="search"
-            placeholder={tr("按路径筛选源文件", "Filter source paths")}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setCursor("");
-            }}
-          />
-          <div className="pub-files">
-            {sources
-              .filter((f) =>
-                entry ? f.key !== entry.key : mode !== "interactive" || /\.html?$/i.test(f.key),
-              )
-              .map((f) =>
-                entry ? (
-                  <label key={f.key}>
-                    <input
-                      type="checkbox"
-                      checked={assets.some((a) => a.key === f.key)}
-                      onChange={(e) =>
-                        setAssets(e.target.checked ? [...assets, f] : assets.filter((a) => a.key !== f.key))
-                      }
-                    />
-                    {f.key} · {sizeLabel(f.size)}
-                  </label>
-                ) : (
-                  <button
-                    key={f.key}
-                    onClick={() => {
-                      setEntry(f);
-                      setSources([]);
-                      setQuery("");
-                      setCursor("");
-                      setMore(false);
-                    }}
-                  >
-                    {f.key} · {sizeLabel(f.size)}
-                  </button>
-                ),
-              )}
-          </div>
-          <div className="pub-line">
-            {cursor && <button onClick={() => setCursor("")}>{tr("首页", "First")}</button>}
-            {more && sources.length > 0 && (
-              <button onClick={() => setCursor(sources[sources.length - 1].key)}>
-                {tr("下一页", "Next")}
-              </button>
-            )}
-          </div>
-        </>
-      )}
-      {mode === "interactive" && (
-        <>
-          <p>
-            {tr(
-              "仅发布可信代码。访客可读取全部选中资源。当前资源数",
-              "Publish trusted code only. All selected resources will be readable. Selected",
-            )}{" "}
-            {assets.length}/199
-          </p>
-          {assets.length > 0 && (
-            <details>
-              <summary>{tr("核对已选资源", "Review selection")}</summary>
-              {assets.map((a) => (
-                <button key={a.key} onClick={() => setAssets(assets.filter((x) => x !== a))}>
-                  × {a.key}
-                </button>
-              ))}
-            </details>
-          )}
-          <label>
-            {tr(
-              "允许的外部 HTTPS 来源，空格分隔。默认仅本项目",
-              "External HTTPS origins, space separated. Default: project only",
-            )}
-            <input
-              value={origins}
-              onChange={(e) => setOrigins(e.target.value)}
-              placeholder="https://cdn.example.org"
-            />
-          </label>
-        </>
-      )}
+      <SourcePicker
+        key={tick}
+        entryKey={entry?.key}
+        setEntry={setEntry}
+        assets={assets}
+        setAssets={setAssets}
+        mode={mode}
+        origins={origins}
+        setOrigins={setOrigins}
+      />
       {mode !== "document" && (
         <div className="pub-line">
           <input
@@ -442,5 +339,146 @@ function Manager({ tools }: { tools: ShareTools }) {
         </>
       )}
     </fieldset>
+  );
+}
+
+export function SourcePicker({
+  entryKey,
+  setEntry,
+  mode,
+  assets,
+  setAssets,
+  origins,
+  setOrigins,
+}: {
+  entryKey?: string;
+  setEntry?: (entry: FileRef) => void;
+  mode: Mode;
+  assets: FileRef[];
+  setAssets: (assets: FileRef[]) => void;
+  origins: string;
+  setOrigins: (origins: string) => void;
+}) {
+  const [query, setQuery] = useState(""),
+    [more, setMore] = useState(false),
+    [cursor, setCursor] = useState(""),
+    [sources, setSources] = useState<FileRef[]>([]),
+    [error, setError] = useState("");
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      setError("");
+      try {
+        const qs = new URLSearchParams({ q: query, after: cursor });
+        if (entryKey) qs.set("folder", folder(entryKey));
+        const r = await api<{ items: FileRef[] }>(base + "/sources?" + qs, { signal: ctrl.signal });
+        if (!ctrl.signal.aborted) {
+          setSources(r.items);
+          setMore(r.items.length === 100);
+        }
+      } catch (e) {
+        if (!ctrl.signal.aborted) setError(errorText(e));
+      }
+    }, 180);
+    return () => {
+      ctrl.abort();
+      clearTimeout(timer);
+    };
+  }, [query, entryKey, cursor]);
+  return (
+    <>
+      {error && <p role="alert">{error}</p>}
+      {(!entryKey || mode === "interactive") && (
+        <>
+          <input
+            type="search"
+            placeholder={tr("按路径筛选源文件", "Filter source paths")}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setCursor("");
+            }}
+          />
+          <div className="pub-files">
+            {sources
+              .filter((f) =>
+                entryKey ? f.key !== entryKey : mode !== "interactive" || /\.html?$/i.test(f.key),
+              )
+              .map((f) =>
+                entryKey ? (
+                  <label key={f.key}>
+                    <input
+                      type="checkbox"
+                      checked={assets.some((a) => a.key === f.key)}
+                      onChange={(e) =>
+                        setAssets(e.target.checked ? [...assets, f] : assets.filter((a) => a.key !== f.key))
+                      }
+                    />
+                    {f.key} · {sizeLabel(f.size)}
+                  </label>
+                ) : (
+                  <button
+                    type="button"
+                    key={f.key}
+                    onClick={() => {
+                      setEntry?.(f);
+                      setSources([]);
+                      setQuery("");
+                      setCursor("");
+                      setMore(false);
+                    }}
+                  >
+                    {f.key} · {sizeLabel(f.size)}
+                  </button>
+                ),
+              )}
+          </div>
+          <div className="pub-line">
+            {cursor && (
+              <button type="button" onClick={() => setCursor("")}>
+                {tr("首页", "First")}
+              </button>
+            )}
+            {more && sources.length > 0 && (
+              <button type="button" onClick={() => setCursor(sources[sources.length - 1].key)}>
+                {tr("下一页", "Next")}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {mode === "interactive" && (
+        <>
+          <p>
+            {tr(
+              "仅发布可信代码。访客可读取全部选中资源。当前资源数",
+              "Publish trusted code only. All selected resources will be readable. Selected",
+            )}{" "}
+            {assets.length}/199
+          </p>
+          {assets.length > 0 && (
+            <details>
+              <summary>{tr("核对已选资源", "Review selection")}</summary>
+              {assets.map((a) => (
+                <button type="button" key={a.key} onClick={() => setAssets(assets.filter((x) => x !== a))}>
+                  × {a.key}
+                </button>
+              ))}
+            </details>
+          )}
+          <label>
+            {tr(
+              "允许的外部 HTTPS 来源，空格分隔。默认仅本项目",
+              "External HTTPS origins, space separated. Default: project only",
+            )}
+            <input
+              value={origins}
+              onChange={(e) => setOrigins(e.target.value)}
+              placeholder="https://cdn.example.org"
+            />
+          </label>
+        </>
+      )}
+    </>
   );
 }

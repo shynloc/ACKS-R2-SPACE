@@ -112,6 +112,14 @@ Open a Media photo, crop it and add a logo or text watermark. Save a new public 
 
 [Studio controls and offline agent commands](INSTALL.en.md#image-studio) · [ACKS Watermarker license](licenses/ACKS-Watermarker.txt)
 
+## Share an interactive page
+
+Upload an HTML file under Files and choose **Share** in the upload queue or file list. For scripts or canvas content, the dialog suggests **Interactive**. Only publish trusted pages. Choose **Publish interactive page and copy** to get the link. New links default to 7 days, with 1 day, 30 days, no expiry and optional passcode controls. If clipboard access is unavailable, use **Copy link** or select the URL. Uploading alone keeps the file private.
+
+Use **Reader** for articles or **Download** for the original file. Each mode has its own link. Existing `/s/` and `/p/` links keep scripts disabled. Reopen sharing to copy an existing link or choose **Update and copy** after editing the source. For a numbered duplicate, select the old URL to reuse. Include only intended files under **Assets & external origins**. Revoke or roll back under **Shares → Publish & manage versions**.
+
+Interactive pages and downloads require a [separate publishing domain](docs/OPERATIONS.md). An agent can inspect HTML with `publish_page`, then use `renderMode: "interactive"`, `confirm: true` and the inspected `entryEtag` with permission. Share the returned `url`.
+
 ## One page for readers and agents
 
 Share `/s/course/slides.html` to open a self-contained presentation on the same host. Set a memorable alias such as `/p/ai-course` or print the stable URL on a card. Both survive a rename. The ••• menu switches to a text view and opens details and permitted downloads.

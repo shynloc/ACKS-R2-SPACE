@@ -60,7 +60,20 @@ export function Access({ item, action }: { item: Item; action: Actions }) {
     );
   const { shares } = action,
     share = shares.byKey.get(item.key);
-  const { label, state, icon: Icon } = shareState(share);
+  const release = /\.html?$/i.test(item.name) ? shares.published.get(item.key) : undefined;
+  const {
+    label,
+    state,
+    icon: Icon,
+  } = release
+    ? {
+        label:
+          release.renderMode === "interactive" ? tr("交互网页", "Interactive") : tr("直接下载", "Download"),
+        state: "live",
+        icon: release.requiresPassword ? LockKeyhole : Globe,
+      }
+    : shareState(share);
+  const visible = release ?? share;
   if (shares.error || !shares.loaded)
     return <span className="access">{shares.error ? tr("状态未知", "Unknown") : "…"}</span>;
   return (
@@ -69,8 +82,8 @@ export function Access({ item, action }: { item: Item; action: Actions }) {
       data-status={state}
       aria-label={item.name + " " + label}
       title={
-        (share?.requiresPassword ? tr("提取码保护 · ", "Protected · ") : "") +
-        (share?.expiresAt ? dateLabel(share.expiresAt) : label)
+        (visible?.requiresPassword ? tr("提取码保护 · ", "Protected · ") : "") +
+        (visible?.expiresAt ? dateLabel(visible.expiresAt) : label)
       }
       onClick={() => shares.open(item)}
     >
@@ -96,7 +109,7 @@ export function StarButton({ item, action }: { item: Item; action: Actions }) {
 }
 export function QuickCopy({ item, action }: { item: Item; action: Actions }) {
   const share = action.shares.byKey.get(item.key);
-  const live = share?.status === "active";
+  const live = share?.status === "active" && !/\.html?$/i.test(item.name);
   const label =
     item.category === "media"
       ? tr("复制直链", "Copy direct URL")
@@ -188,8 +201,10 @@ export function Publication({
     };
   }, [item.key, item.etag]);
   const title = cover?.title || item.name.replace(/\.html?$/i, "");
-  const link = live?.pageUrl;
-  const agent = link && live?.allowDownload && !live.requiresPassword;
+  const release = action.shares.published.get(item.key);
+  const interactive = release?.renderMode === "interactive" ? release : undefined;
+  const link = interactive?.url ?? live?.pageUrl;
+  const agent = !interactive && link && live?.allowDownload && !live.requiresPassword;
   const [checked, setChecked] = useState<boolean>();
   const [checking, setChecking] = useState(false);
   useEffect(() => {
@@ -216,8 +231,8 @@ export function Publication({
         onClick={(e) =>
           onSelect && (selecting || e.shiftKey || e.ctrlKey || e.metaKey)
             ? onSelect(e)
-            : live
-              ? window.open(live.url, "_blank", "noopener,noreferrer")
+            : interactive || live
+              ? window.open((interactive ?? live)!.url, "_blank", "noopener,noreferrer")
               : action.quick(item)
         }
       >
@@ -260,7 +275,7 @@ export function Publication({
           <time title={dateLabel(live?.createdAt || item.updated_at)}>
             {shortDate(live?.createdAt || item.updated_at)}
           </time>
-          {live && (
+          {!interactive && live && (
             <span>
               <Eye />
               {live.accessCount}
@@ -282,7 +297,7 @@ export function Publication({
                     : tr("验证读取", "Test access")}
             </button>
           )}
-          {live && !agent && (
+          {!interactive && live && !agent && (
             <span>{live.requiresPassword ? tr("需解锁", "Locked") : tr("仅预览", "View only")}</span>
           )}
         </div>
@@ -295,7 +310,7 @@ export function Publication({
           <Access item={item} action={action} />
           <div />
           <StarButton item={item} action={action} />
-          {link && live.allowDownload && (
+          {live?.pageUrl && live.allowDownload && (
             <button
               className="mini-action"
               title={tr("复制给 Agent", "Copy for Agent")}

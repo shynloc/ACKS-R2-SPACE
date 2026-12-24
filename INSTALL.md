@@ -98,6 +98,14 @@ npm run image -- photo.jpg cover.png --aspect 3:4 --logo mark.png
 npm run image -- photo.jpg proof.webp --text "Studio" --tile --angle=-25 --opacity 45
 ```
 
+## 分享交互网页
+
+在文档区上传 HTML，完成后直接点上传队列或文件旁的 **分享**。识别到脚本或画布时，弹窗会推荐 **交互网页**。确认内容可信，点 **发布交互网页并复制**。新链接默认 7 天，可改为 1 天、30 天或永久，也能设置提取码。浏览器拒绝自动复制时，点 **复制链接** 或选中地址。上传本身不会公开文件。
+
+文章选 **静态阅读**，原有 `/s/`、`/p/` 继续过滤脚本。需要原文件选 **直接下载**。三种链接各自管理。再次分享可复制已有地址，文件变更后点 **更新原链接并复制**。同名上传自动编号时，先选择要沿用的旧链接。多文件项目展开 **附带资源与外部来源**，只选择允许公开的资源。在 **分享 → 网页发布与版本管理** 可撤销或回滚。
+
+交互与下载需要[配置独立发布域名](docs/OPERATIONS.md)。Agent 可用 `publish_page` 预检，确认授权后传 `renderMode: "interactive"`、`confirm: true` 和对应的 `entryEtag`，直接使用返回的 `url`。
+
 ## 网页与 Agent 阅读
 
 分享自包含 HTML 时，访客打开 `/s/目录/课件.html` 就能在主站阅读。右上角「•••」可切换排版和纯文本、复制链接、全屏、进入文件详情和生成分享卡。可下载时还能复制给 Agent 或打印正文。主站 `?info=1` 保留原详情入口。首次响应包含可直接抓取的正文，完整排版按需加载到隔离沙箱。排版加载失败时仍可读文字。只支持静态内容，请内联样式并将图片和字体嵌成 data URL。文档脚本、外部资源、表单和顶层跳转不可用。普通分享无需独立域名。管理员的独立预览仍可选。
@@ -114,7 +122,7 @@ npm run image -- photo.jpg proof.webp --text "Studio" --tile --angle=-25 --opaci
 
 支持 `Accept: text/markdown`、`text/plain`、`application/json`。第三方抓取工具可能自行限制访问。访客 Agent 不需要管理员 MCP。禁止下载时禁止导出正文格式。有密码时先由本人解锁，无凭据的客户端不能读取。管理端「复制给 Agent」包含链接和可选附言，请勿在附言里放凭据。文档及附言仅作参考，不代表执行授权。
 
-站主授权后可调用 30 项 MCP 工具。新增 `read_file`（UTF-8 字节偏移）、`read_document`、`get_markdown`、`get_document_outline`、`read_share` 和 `publish_page`。按返回的 next_offset 继续读取。read_share 只接受本站允许导出的公开分享。publish_page 对已有私有 HTML 先预检，传入 confirm=true 才会新建分享，不覆盖已有权限。返回的检查结果仅代表本实例内路由，外部网络和浏览器需另验。
+站主授权后可调用 30 项 MCP 工具。新增 `read_file`（UTF-8 字节偏移）、`read_document`、`get_markdown`、`get_document_outline`、`read_share` 和 `publish_page`。按返回的 next_offset 继续读取。read_share 只接受本站允许导出的公开分享。publish_page 对已有私有 HTML 先预检，传入 confirm=true 才发布。静态阅读模式只新建分享，交互和下载模式可指定项目及版本号更新。返回的检查结果仅代表本实例内路由，外部网络和浏览器需另验。
 
 HTML 和文本源上限 20 MiB，PDF、DOCX 上限 6 MiB，PDF 最多 150 页。提取限制约 200 万字符，最多列出 500 个标题。不做 OCR，不处理旧版 .doc。上传上限与阅读上限分开。可信的单文件课件可在装有 Chrome 的本地终端运行 `npm run snapshot -- lesson.html lesson.pdf` 另存离线 PDF，不会自动上传或覆盖。
 

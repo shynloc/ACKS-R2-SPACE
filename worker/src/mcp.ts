@@ -1,7 +1,15 @@
-import { publications, publishFields, publicationEdit } from "./publications";
+import { inspectHtml, publications, publishFields, publicationEdit } from "./publications";
 import { prepare, prepareFields, prepareVideo } from "./agentMedia";
 import { objectLinks } from "./media";
-import { readDocument, sharedDocument, section, isHtml, readable, type Source } from "./documents";
+import {
+  readDocument,
+  sharedDocument,
+  section,
+  isHtml,
+  readable,
+  withinLimit,
+  type Source,
+} from "./documents";
 import { resolveLink } from "./reader";
 import { active, htmlTarget } from "./shareAccess";
 import type { Share } from "../../shared/src/shares";
@@ -287,16 +295,20 @@ function serverFor(s: Storage, grant: string) {
   );
   tool(
     "list_shares",
-    "List file shares. Use publications=true for web releases or projectId for version history and current files.",
+    "List file shares. Use publications=true with optional exact key for web releases or projectId for version history and current files.",
     {
+      key: key.optional(),
       publications: z.boolean().optional(),
       projectId: shareId.optional(),
       keyword: z.string().max(256).optional(),
       status: z.enum(["active", "inactive", "all"]).optional(),
     },
-    ({ publications, projectId, ...p }) =>
-      projectId || publications
-        ? share("GET", "/publications" + (projectId ? "?id=" + projectId : ""))
+    ({ publications, projectId, key, ...p }) =>
+      projectId || publications || key
+        ? share(
+            "GET",
+            "/publications" + (projectId ? "?id=" + projectId : key ? "?key=" + encodeURIComponent(key) : ""),
+          )
         : share("GET", "?" + new URLSearchParams(p)),
   );
   const range = { offset: z.int().nonnegative().default(0), limit: z.int().min(1).max(24000).default(12000) };
@@ -403,26 +415,54 @@ function serverFor(s: Storage, grant: string) {
   );
   tool(
     "publish_page",
-    "Check one existing private HTML file. Requires confirm=true to create a new share. Never changes existing permissions. Returns a local route check, not a public network test.",
-    { key, ...shareFields, confirm: z.boolean().default(false) },
-    async ({ confirm, key, ...options }) => {
+    "Inspect HTML before sharing. Returns a suggested mode, existing publications and entryEtag. Only confirm=true publishes. Default document strips scripts. For explicitly trusted HTML choose renderMode=interactive, or download for an attachment. Reuse a URL with projectId and expectedRevision and include the full asset and origin selection. Checks are local.",
+    { key, ...shareFields, ...publishFields, confirm: z.boolean().default(false) },
+    async ({ confirm, key, renderMode = "document", ...options }) => {
       if (s.file(key) !== "files" || !isHtml(key))
         throw new StorageError(400, "not_html", "Choose an HTML document in files.");
       const item = await source(key);
+      const inspection = await inspectHtml(s, key);
+      if (item.etag !== inspection.entryEtag || (options.entryEtag && options.entryEtag !== item.etag))
+        throw new StorageError(409, "source_changed", "Inspect the current entry before publishing.");
+      const summary = {
+        ...inspection,
+        recommendedMode: inspection.interactive ? "interactive" : "document",
+      };
+      if (renderMode !== "document") {
+        if (!confirm) return { published: false, preflight: summary };
+        const { share: release } = (await share("POST", "/publications", {
+          ...options,
+          key,
+          renderMode,
+          entryEtag: item.etag,
+        })) as { share: { id: string; url: string; revision: number; version: string; status: string } };
+        return {
+          published: release.status === "active",
+          share: release,
+          share_id: release.id,
+          url: release.url,
+          stable: release.url,
+          preflight: summary,
+        };
+      }
+      if (!confirm && !withinLimit(item))
+        return { published: false, preflight: { ...summary, warnings: ["reader-limit"] } };
       const doc = await readDocument(s, item);
       const preflight = {
+        ...summary,
         title: doc.title,
         characters: doc.text.length,
         sections: doc.outline.length,
         warnings: doc.warnings,
       };
       if (!confirm || !doc.text) return { published: false, preflight };
+      const { entryEtag: _checked, ...documentOptions } = options;
       const r = await shares.request(
         s.env.PUBLIC_BASE_URL + "/api/shares",
         {
           method: "POST",
           headers: { "Content-Type": "application/json", "If-None-Match": "*", "If-Match": item.etag },
-          body: JSON.stringify({ key, ...options }),
+          body: JSON.stringify({ key, ...documentOptions }),
         },
         s.env,
       );
@@ -432,9 +472,9 @@ function serverFor(s: Storage, grant: string) {
           "not_published",
           "Check share conflicts, file changes or alias availability.",
         );
-      const { share } = await r.json<{ share: Share }>();
-      const url = share.pageUrl!;
-      const canRead = !share.requiresPassword && share.allowDownload;
+      const { share: documentShare } = await r.json<{ share: Share }>();
+      const url = documentShare.pageUrl!;
+      const canRead = !documentShare.requiresPassword && documentShare.allowDownload;
       const check = async (path: string) => {
         try {
           const res = await shares.request(path, { method: "HEAD" }, s.env);
@@ -447,9 +487,9 @@ function serverFor(s: Storage, grant: string) {
         published: true,
         preflight,
         url,
-        stable: share.stableUrl,
+        stable: documentShare.stableUrl,
         markdown: canRead ? url + ".md" : undefined,
-        share_id: share.id,
+        share_id: documentShare.id,
         checks: {
           reader: await check(url),
           markdown: await check(url + ".md"),

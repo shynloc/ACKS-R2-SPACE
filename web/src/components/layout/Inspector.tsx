@@ -122,7 +122,11 @@ export function Inspector({
             <Share2 />
             {tr("分享", "Share")}
           </h4>
-          {share?.status === "active" ? (
+          {/\.html?$/i.test(item.name) ? (
+            <button className="secondary" onClick={() => action.shares.open(item)}>
+              <Share2 /> {tr("分享网页", "Share HTML")}
+            </button>
+          ) : share?.status === "active" ? (
             <>
               <small>
                 {share.requiresPassword ? tr("加密分享", "Protected") : tr("已分享", "Shared")} ·{" "}

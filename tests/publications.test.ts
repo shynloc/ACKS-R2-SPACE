@@ -238,6 +238,45 @@ const mcpCall = (
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
+it("recommends a mode per HTML file, preserves URL and access, and rejects stale entry bytes", async () => {
+  const key = "files/场景 #1.HTML";
+  const inspect = () => api(endpoint + "/inspect?key=" + encodeURIComponent(key));
+  const item = await put(key, "<canvas></canvas><script>draw()</script>", "text/html");
+  expect(await inspect()).toMatchObject({
+    interactive: true,
+    enabled: true,
+    entryEtag: item.etag,
+    items: [],
+  });
+  const { share } = (await api(endpoint, {
+    key,
+    renderMode: "interactive",
+    password: "test-code",
+    expiresInDays: 7,
+  })) as any;
+  const other = "files/slide.html";
+  await put(other, "<article><svg></svg>Text</article>", "text/html");
+  await api(endpoint, { key: other, renderMode: "download" });
+  expect(await api(endpoint + "/inspect?key=" + encodeURIComponent(other))).toMatchObject({
+    interactive: false,
+  });
+  expect(await inspect()).toMatchObject({ items: [{ id: share.id, requiresPassword: true }] });
+  await edit(share.id, { status: "revoked" });
+  const newer = await put(key, "<script>draw2()</script>", "text/html");
+  const update = { key, renderMode: "interactive", projectId: share.id, expectedRevision: 2, restore: true };
+  await api(endpoint, { ...update, entryEtag: item.etag }, 409);
+  expect((await mf.dispatchFetch(share.url)).status).toBe(404);
+  expect(await api(endpoint, { ...update, entryEtag: newer.etag })).toMatchObject({
+    share: {
+      status: "active",
+      requiresPassword: true,
+      url: share.url,
+      expiresAt: share.expiresAt,
+      revision: 3,
+    },
+  });
+});
+
 it("uses the same MCP catalog to publish, list, roll back and revoke", async () => {
   const { token } = (await api("access/pats", { name: "release" }, 201)) as any;
   const call = async (name: string, args: object) => {
@@ -245,6 +284,25 @@ it("uses the same MCP catalog to publish, list, roll back and revoke", async () 
     expect(result.isError, JSON.stringify(result)).toBeFalsy();
     return JSON.parse(result.content[0].text);
   };
+  const app = "files/app.html";
+  const html = "<canvas></canvas><script>document.title='Ready'</script>";
+  const file = await put(app, html, "text/html");
+  const draft = await call("publish_page", { key: app });
+  expect(draft).toMatchObject({
+    published: false,
+    preflight: {
+      recommendedMode: "interactive",
+      items: [],
+      entryEtag: file.etag,
+    },
+  });
+  const args = { key: app, renderMode: "interactive", entryEtag: file.etag };
+  expect((await call("publish_page", args)).published).toBe(false);
+  expect((await call("list_shares", { publications: true })).items).toHaveLength(0);
+  const site = await call("publish_page", { ...args, confirm: true });
+  expect(site.published).toBe(true);
+  expect(await (await mf.dispatchFetch(site.url)).text()).toBe(html);
+  expect((await call("list_shares", { publications: true, key: app })).items).toHaveLength(1);
   const key = "files/post.html";
   await put(key, "v1");
   const { share: p } = await call("create_share", { renderMode: "interactive", key });

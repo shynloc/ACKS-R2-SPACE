@@ -52,7 +52,7 @@ it("keeps personal configuration and credentials out of templates", () => {
     const text = readFileSync(name, "utf8");
     expect(text).not.toMatch(/OWNER_PASSWORD/);
     if (name.endsWith(".example") && name.startsWith(".")) {
-      for (const line of text.split("\n").filter((l) => l && !l.startsWith("#"))) {
+      for (const line of text.split(/\r?\n/).filter((l) => l && !l.startsWith("#"))) {
         expect(line).toMatch(
           /^(?:(?:ADMIN_USERNAME|ADMIN_PASSWORD|SESSION_SECRET|CLOUDFLARE_ACCOUNT_ID|CLOUDFLARE_API_TOKEN)=|(?:PUBLIC|PREVIEW)_BASE_URL=https:\/\/(workspace|preview)\.example\.com)$/,
         );

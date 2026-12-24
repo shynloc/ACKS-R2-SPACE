@@ -154,9 +154,9 @@ Verify the backup and bindings. Apply 0012_agent_media.sql after 0011 before pub
 - 需要按项目隔离浏览器存储时，配置 PUBLISH_DOMAIN 为独立的域名后缀，并为其准备通配 DNS、证书和 Worker 路由。每个项目拥有独立主机。检查通配范围，勿覆盖其他站点。不要同时配置两项。更换域名会改变访问地址。
 - 使用前检查生产主站登录、预览域、未授权项目路径、带密码访问和撤销。旧 Worker 可回滚，保留新增表与系统区对象。不要在回滚时把发布域转给管理后台。
 
-在「分享 → 网页发布与版本管理」选择静态文档、交互网页或直接下载。先在文档区上传入口和资源，保留目录结构。仅勾选需要公开的文件，入口与清单合计最多 200 个。页面会提示入口前 64 KiB 中的交互标记。项目公开可读，外部源留空时只加载本项目资源。需要 CDN 或 API 时填写确切的 HTTPS 来源，最多 16 个，目标服务仍须允许跨域访问。支持模块、SVG、Canvas、WebGL、音视频 Range、剪贴板写入和下载。服务工作线程、表单提交、摄像头、麦克风及读剪贴板默认关闭。浏览器权限及 Workers 计划的子请求和时长额度仍适用。
+上传 HTML 后在队列或文件旁点「分享」，选择静态阅读、交互网页或直接下载。交互与下载默认 7 天，生成后自动复制。展开「附带资源与外部来源」可配置依赖。先在文档区上传入口和资源，保留目录结构。仅勾选需要公开的文件，入口与清单合计最多 200 个。页面会提示入口前 64 KiB 中的交互标记。项目公开可读，外部源留空时只加载本项目资源。需要 CDN 或 API 时填写确切的 HTTPS 来源，最多 16 个，目标服务仍须允许跨域访问。支持模块、SVG、Canvas、WebGL、音视频 Range、剪贴板写入和下载。服务工作线程、表单提交、摄像头、麦克风及读剪贴板默认关闭。浏览器权限及 Workers 计划的子请求和时长额度仍适用。
 
-同一项目更新：上传修改后的源文件，选择原项目，刷新并检查最新文件，点击「发布新版本」。D1 切换成功前旧版继续服务。源文件被移动或删除也不会下线已有发布；需要停止访问时在发布面板撤销。历史资源在 R2 系统区保留，每次发布都会创建完整快照并消耗容量。回滚前核对旧版本的代码和外部依赖，回滚保留现有密码、过期时间及撤销状态。恢复整库后归档项目默认关闭，必要时重设密码并逐一恢复。
+源文件变化后，点「分享 → 更新原链接并复制」。同名上传自动编号时，先从下拉框选择原地址。也可在「分享 → 网页发布与版本管理」核对项目、更新版本或撤销。D1 切换成功前旧版继续服务。源文件被移动或删除也不会下线已有发布；需要停止访问时在发布面板撤销。历史资源在 R2 系统区保留，每次发布都会创建完整快照并消耗容量。回滚前核对旧版本的代码和外部依赖，回滚保留现有密码、过期时间及撤销状态。恢复整库后归档项目默认关闭，必要时重设密码并逐一恢复。
 
 ### MCP examples
 
@@ -166,6 +166,7 @@ Use the existing tool catalog. The default renderMode is document. Only publish 
 {"key":"files/demo/index.html","renderMode":"interactive","assets":[{"key":"files/demo/js/main.js","etag":"replace-with-current-etag"}],"externalOrigins":["https://cdn.example.org"]}
 ```
 
+- Use `publish_page` with a file key to inspect the recommended mode, domain availability, existing links and entry ETag. Pass `confirm: true` and `renderMode: "interactive"` for a trusted page, or `"download"` for the original attachment. Copy the returned `url`. Pass `expiresInDays: 7` for a one-week link. Omit expiry on updates to preserve it. Explicit interactive publishing also works for canvas pages with no readable text.
 - create_share returns share.id, share.url, share.revision and share.version. Use renderMode=download for one attachment. For a new version repeat create_share with projectId, expectedRevision and the full selected asset list. Optional entryEtag pins the entry. Omitted externalOrigins resets the allowlist.
-- list_shares with publications=true lists releases. With projectId it returns files, latest sources and version history. Use update_share with id, expectedRevision and rollbackTo (version UUID), password, expiresAt or status. Null removes a password or expiry. Use revoke_share with the project id to disable all resources. An edit conflict requires a refresh.
+- list_shares with publications=true lists releases. Add key for one exact source. With projectId it returns files, latest sources and version history. Use update_share with id, expectedRevision and rollbackTo (version UUID), password, expiresAt or status. Null removes a password or expiry. Use revoke_share with the project id to disable all resources. An edit conflict requires a refresh.
 - Authenticated REST clients can GET or POST /api/shares/publications, GET /api/shares/publications?id=PROJECT and PATCH /api/shares/publications/PROJECT. Keep the administrative session on the workspace origin. The publishing host does not serve the management API.
