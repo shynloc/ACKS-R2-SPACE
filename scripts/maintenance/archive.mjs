@@ -446,6 +446,8 @@ export async function restore({ DB, BUCKET }, dir, options = {}) {
     "oauth_codes",
     "oauth_tokens",
     "upload_sessions",
+    "agent_media_uploads",
+    "agent_media_parts",
     "preview_grants",
     "login_attempts",
     "audit_logs",

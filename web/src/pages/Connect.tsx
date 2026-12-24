@@ -214,7 +214,13 @@ export function Connect() {
         </button>
       </details>
       <details className="glass-chrome group">
-        <summary>{tr("MCP 工具速查 · 29 项", "MCP tool reference · 29 tools")}</summary>
+        <summary>{tr("MCP 工具速查 · 30 项", "MCP tool reference · 30 tools")}</summary>
+        <p>
+          {tr(
+            "本地图片用 prepare_media_upload 申请一次性上传，按返回地址 PUT 原文件。上传后使用 direct_url。批量上传可传入 items。",
+            "For local images, use prepare_media_upload, PUT the original bytes, then use direct_url. Pass items for a batch.",
+          )}
+        </p>
         {Object.entries(toolGroups).map(([group, tools]) => (
           <div key={group}>
             <h2>{uiLabel(group)}</h2>

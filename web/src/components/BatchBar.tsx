@@ -12,6 +12,7 @@ import {
   apiCode,
   sizeLabel,
   errorText,
+  copyLinks,
   link,
   post,
   readFolder,
@@ -87,7 +88,7 @@ export function BatchBar({ editImages, rows, selected, zones, shares, change, re
     return () => controller.abort();
   }, [folder, action, category]);
   async function copy(markdown = false) {
-    const urls = selected.flatMap((item) => {
+    const urls = selected.flatMap<string | Promise<string>>((item) => {
       if (item.is_folder) return [];
       if (item.category === "media") return [link(item, markdown ? "Markdown" : tr("直链", "URL"))];
       const share = shares.byKey.get(item.key);
@@ -104,7 +105,7 @@ export function BatchBar({ editImages, rows, selected, zones, shares, change, re
         true,
       );
     try {
-      await navigator.clipboard.writeText(urls.join("\n"));
+      await copyLinks(urls);
       shares.notify(
         tr("已复制 ", "Copied ") +
           urls.length +

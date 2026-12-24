@@ -28,8 +28,13 @@
 
 ## 连接 Codex
 
-> 我已部署工作台，主地址为 <HTTPS 源地址>。先检查 Codex 是否已有同名 MCP 连接。若没有，使用 codex mcp add r2_workspace --url <HTTPS 源地址>/mcp 接入。走 OAuth，让我本人在工作台页面确认应用名、回调域和权限。不要索要密码、复制回调链接或创建 PAT。验证 29 项工具发现和只读统计。没有独立测试目录授权时不要执行写操作。
+> 我已部署工作台，主地址为 <HTTPS 源地址>。先检查 Codex 是否已有同名 MCP 连接。若没有，使用 codex mcp add r2_workspace --url <HTTPS 源地址>/mcp 接入。走 OAuth，让我本人在工作台页面确认应用名、回调域和权限。不要索要密码、复制回调链接或创建 PAT。验证 30 项工具发现和只读统计。没有独立测试目录授权时不要执行写操作。
 
 ## English · deployment agent prompt
 
 > Deploy ACKS R2 SPACE to my own Cloudflare account from <local terminal or SSH host>. I have <new resources or existing deployment>, <workers.dev or a custom hostname>, <no preview or a separate preview hostname>, and a file limit of <1024> MiB. Read the actual README, scripts, migrations and configuration templates. Start with a read-only plan. Verify account selection, permissions, R2 activation, resource conflicts, domain ownership, billing implications and rollback steps. Read [operations](OPERATIONS.md#english), run npm run test:recovery locally and keep real archives private. Use configure --json for proposed non-secret values, --write only after review, then plan and preview. With separate permission run preflight --json and explain unverified items for new resources and manual bindings for existing ones. Do not provision or change remote state until I approve the plan. I will handle sign-in, MFA, billing, OAuth consent and entering the unique admin secrets in my own terminal. Never request credentials in chat, log them, generate default admin credentials or commit local configurations. Once approved, use the locked dependencies, test, build, back up existing data, apply pending migrations, preserve private storage and Worker-first routing, then deploy. Verify the active version, public readiness checks, authentication, controlled sharing, scheduler, optional preview isolation and MCP discovery. Only remove test objects you created. Report what you verified and any gaps.
+
+## Agent media
+
+部署完成后，刷新 tools/list，核对 prepare_media_upload。经用户授权后才向图床写入示例，检查匿名直链。不要在日志或对话中输出上传凭据。测试 X Articles 时只保存草稿。
+After deployment refresh tools/list and check prepare_media_upload. Only upload approved examples. Verify public bytes without login. Do not log credentials. Use drafts only for X Articles tests.

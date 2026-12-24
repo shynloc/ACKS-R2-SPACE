@@ -898,7 +898,7 @@ it("supports standard token revocation and owner revocation of the whole client"
     ).toBe(400);
   }
 });
-it("runs the 29-tool catalog through Streamable HTTP and enforces PAT boundaries", async () => {
+it("runs the 30-tool catalog through Streamable HTTP and enforces PAT boundaries", async () => {
   const issue = await request("/api/access/pats", {
     method: "POST",
     body: JSON.stringify({ name: "test" }),
@@ -917,7 +917,7 @@ it("runs the 29-tool catalog through Streamable HTTP and enforces PAT boundaries
   });
   expect(await init.json()).toMatchObject({ result: { capabilities: { tools: {} } } });
   const { result } = (await (await mcpCall(token)).json()) as { result: { tools: { name: string }[] } };
-  expect(result.tools).toHaveLength(29);
+  expect(result.tools).toHaveLength(30);
   expect(result.tools.map((t) => t.name).sort()).toEqual(Object.values(toolGroups).flat().sort());
   const seen = new Set<string>();
   async function call(name: string, args: object = {}, fail = false) {
@@ -928,6 +928,11 @@ it("runs the 29-tool catalog through Streamable HTTP and enforces PAT boundaries
     if (fail) return;
     return JSON.parse(data.result.content[0].text);
   }
+  await call(
+    "prepare_media_upload",
+    { filename: "bad.svg", size_bytes: 5, content_type: "image/svg+xml" },
+    true,
+  );
   const key = "files/note.txt";
   await call("create_folder", { key: "files/test/" });
   await call("upload_from_base64", { key, base64_data: btoa("abc") });
@@ -2144,3 +2149,206 @@ it("rolls back the original if image revision metadata fails to commit", async (
     await db.prepare("DROP TRIGGER studio_failure").run();
   }
 });
+
+const agentInput = { filename: "山 海(1).png", content_type: "image/png", size_bytes: tinyImage.length };
+async function agentFixture() {
+  await api("settings", config);
+  const { token } = (await (
+    await request("/api/access/pats", {
+      method: "POST",
+      body: JSON.stringify({ name: "upload" }),
+      headers: { "content-type": "application/json" },
+    })
+  ).json()) as { token: string };
+  async function call(name: string, args: unknown, fail = false) {
+    const res = await mcpCall(token, "tools/call", { name, arguments: args });
+    const data = (await res.json()) as { result: { isError?: boolean; content: { text: string }[] } };
+    expect(!!data.result?.isError).toBe(fail);
+    if (fail && !data.result.content[0].text.startsWith("{")) return { code: "invalid_request" };
+    return JSON.parse(data.result.content[0].text);
+  }
+  const prepare = (changes: object = {}, fail = false) =>
+    call("prepare_media_upload", { ...agentInput, ...changes }, fail);
+  return { token, call, prepare };
+}
+function sendImage(
+  g: { upload_url: string; headers: HeadersInit },
+  body = tinyImage,
+  extra: RequestInit = {},
+) {
+  return mf.dispatchFetch(g.upload_url, {
+    method: "PUT",
+    headers: g.headers,
+    body,
+    redirect: "manual",
+    ...extra,
+  });
+}
+it("reserves names, issues batch credentials and accepts exactly one anonymous binary PUT", async () => {
+  const { call, token } = await agentFixture();
+  const inputs = [agentInput, agentInput, { ...agentInput, conflict: "reject" }].map((x) => ({
+    ...x,
+    folder: "Stories/图 片",
+  }));
+  const {
+    items: [g, next, denied],
+  } = await call("prepare_media_upload", { items: inputs });
+  expect(g.key).toBe("media/Stories/图 片/山 海(1).png");
+  expect(g.headers.Authorization).toMatch(/^Bearer put_/);
+  expect(next.key).not.toBe(g.key);
+  expect(denied.error.code).toBe("file_exists");
+  expect(JSON.stringify(await db.prepare("SELECT * FROM agent_media_uploads").all())).not.toContain("put_");
+  expect(
+    (await sendImage(g, tinyImage, { headers: { cookie, authorization: "Bearer " + token } })).status,
+  ).toBe(401);
+  expect(
+    (await sendImage(g, tinyImage, { headers: { ...g.headers, origin: "https://bad.example.net" } })).status,
+  ).toBe(403);
+  const raced = await Promise.all([sendImage(g), sendImage(g)]);
+  expect(raced.map((r) => r.status).sort()).toEqual([201, 401]);
+  const out = (await raced.find((r) => r.status === 201)!.json()) as { direct_url: string };
+  expect(out).toMatchObject({
+    key: g.key,
+    public: true,
+    anonymous_fetch: true,
+    expires_at: null,
+    size_bytes: tinyImage.length,
+  });
+  expect(out.direct_url).toContain("%281%29.png");
+  expect(await call("get_links", { key: g.key })).toMatchObject({
+    direct_url: out.direct_url,
+    content_type: "image/png",
+    requires_auth: false,
+  });
+  expect(await call("get_info", { key: g.key })).toMatchObject({ direct_url: out.direct_url });
+  const pic = await mf.dispatchFetch(out.direct_url, { headers: { "User-Agent": "MediaCheck/1.0" } });
+  expect(pic.status).toBe(200);
+  expect(pic.headers.get("content-type")).toBe("image/png");
+  expect(Buffer.from(await pic.arrayBuffer())).toEqual(tinyImage);
+  expect((await sendImage(g)).status).toBe(401);
+  expect((await sendImage(next)).status).toBe(201);
+  expect((await call("get_storage_stats", {})).media.bytes).toBe(2 * tinyImage.length);
+  await put("files/private.png");
+  expect(await call("get_links", { key: "files/private.png" })).toMatchObject({
+    direct_url: null,
+    public: false,
+    requires_auth: true,
+  });
+});
+it("binds image grants to the parent authorization and rejects expiry, disabled uploads and unsafe metadata", async () => {
+  const { prepare, token } = await agentFixture();
+  for (const args of [
+    { folder: "../files" },
+    { folder: "/root" },
+    { filename: "sub/name.png" },
+    { filename: "a.html" },
+    { content_type: "image/svg+xml" },
+    { size_bytes: 21 * 1024 * 1024 },
+    { expires_in: 999 },
+  ])
+    await prepare(args, true);
+  const g = await prepare();
+  await db.prepare("UPDATE agent_media_uploads SET expires_at=0").run();
+  expect((await sendImage(g)).status).toBe(401);
+  const other = await prepare();
+  await api("settings", { ...config, mediaPolicy: { agentEnabled: false } });
+  expect((await sendImage(other)).status).toBe(403);
+  expect((await prepare({}, true)).code).toBe("agent_upload_disabled");
+  await api("settings", { ...config, mediaPolicy: { uploadMiB: 1, uploadSeconds: 60 } });
+  await prepare({ size_bytes: 1048577 }, true);
+  const short = await prepare();
+  expect(short.expires_in).toBe(60);
+  await request("/api/access/revoke-all", {
+    method: "POST",
+    body: JSON.stringify({ confirm: true }),
+    headers: { "content-type": "application/json" },
+  });
+  expect((await mcpCall(token)).status).toBe(401);
+  expect((await sendImage(short)).status).toBe(401);
+});
+it("rejects malformed image bytes and concurrent replacement, preserving both indexed and orphaned objects", async () => {
+  const { prepare } = await agentFixture();
+  const g = await prepare();
+  expect((await sendImage(g, Buffer.alloc(tinyImage.length))).status).toBe(415);
+  expect((await sendImage(g)).status).toBe(401);
+  expect((await sendImage(await prepare(), Buffer.alloc(2))).status).toBe(400);
+  expect(
+    (
+      await sendImage(await prepare(), tinyImage, {
+        headers: { ...(await prepare({ filename: "other.png" })).headers, "Content-Type": "text/plain" },
+      })
+    ).status,
+  ).toBe(401);
+  const mime = await prepare();
+  expect(
+    (await sendImage(mime, tinyImage, { headers: { ...mime.headers, "Content-Type": "image/jpeg" } })).status,
+  ).toBe(415);
+  expect(await bucket.head(g.key)).toBeNull();
+  const orphan = await prepare();
+  await bucket.put(orphan.key, "untouched");
+  expect((await sendImage(orphan)).status).toBe(412);
+  expect(await (await bucket.get(orphan.key))!.text()).toBe("untouched");
+  const again = await prepare();
+  await put(again.key, "winner");
+  expect((await sendImage(again)).status).toBe(412);
+  expect(await (await bucket.get(again.key))!.text()).toBe("winner");
+});
+it("applies referrer, cache and signed link settings to public reads without breaking admin access", async () => {
+  const { call } = await agentFixture();
+  const key = "media/test.png",
+    path = "/media/test.png";
+  await put(key, "abc", "image/png");
+  const save = (mediaPolicy: object) => api("settings", { ...config, mediaPolicy });
+  await save({ cacheSeconds: 123 });
+  expect((await guest(path)).headers.get("cache-control")).toContain("max-age=123");
+  await save({ mode: "hosts", hosts: "blog.example.org", allowEmptyReferer: false });
+  expect((await guest(path)).status).toBe(403);
+  expect((await guest(path, { headers: { referer: "https://other.example.org/" } })).status).toBe(403);
+  expect((await guest(path, { headers: { referer: "https://blog.example.org/" } })).status).toBe(200);
+  expect((await call("get_links", { key })).anonymous_fetch).toBe(false);
+  await save({ mode: "signed", linkSeconds: 60 });
+  expect((await guest(path, { method: "HEAD" })).status).toBe(403);
+  expect((await request(path)).status).toBe(200);
+  const { direct_url } = await call("get_links", { key });
+  expect((await guest("/api/objects/link?key=media/test.png")).status).toBe(401);
+  const signed = await mf.dispatchFetch(direct_url);
+  expect(signed.status).toBe(200);
+  expect(signed.headers.get("cache-control")).toContain("no-store");
+  expect((await mf.dispatchFetch(direct_url + "x")).status).toBe(403);
+  expect((await mf.dispatchFetch(direct_url.replace(/exp=\d+/, "exp=1"))).status).toBe(403);
+  await put(key, "changed", "image/png");
+  expect((await mf.dispatchFetch(direct_url)).status).toBe(403);
+  await api("settings", config);
+});
+
+it("rotates scoped binary video grants, rejects part replay and only publishes via authenticated finish", async () => {
+  const { call } = await agentFixture();
+  const first = Buffer.alloc(8 * 1024 * 1024);
+  first.write("ftyp", 4);
+  const input = {
+    key: "media/video.mp4",
+    content_type: "video/mp4",
+    transport: "binary",
+    total_size: first.length + 3,
+  };
+  await call("upload_init", { ...input, key: "files/video.mp4" }, true);
+  const g = await call("upload_init", input);
+  const part = (grant: typeof g, index: number, body: Buffer) =>
+    mf.dispatchFetch(grant.part_url_template.replace("{index}", index), {
+      method: "PUT",
+      body,
+      headers: grant.headers,
+    });
+  expect((await part(g, 1, Buffer.from("end"))).status).toBe(409);
+  expect((await part(g, 0, first)).status).toBe(200);
+  expect((await part(g, 0, Buffer.alloc(3))).status).toBe(409);
+  expect((await guest("/media/video.mp4")).status).toBe(404);
+  const next = await call("upload_init", { ...input, resume_id: g.upload_id });
+  expect(next.next_index).toBe(1);
+  expect((await part(g, 1, Buffer.from("end"))).status).toBe(401);
+  expect((await part(next, 1, Buffer.from("end"))).status).toBe(200);
+  const finished = await call("upload_finish", { upload_id: g.upload_id });
+  expect(finished.direct_url).toBe(origin + "/media/video.mp4");
+  expect((await bucket.head(input.key))!.size).toBe(input.total_size);
+  expect((await part(next, 1, Buffer.from("end"))).status).toBe(401);
+}, 15000);

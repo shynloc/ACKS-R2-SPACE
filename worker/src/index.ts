@@ -1,5 +1,6 @@
 import { maintain } from "./maintenance";
 import { preview, renderPreview } from "./preview";
+import { agentMedia } from "./agentMedia";
 import { mcp } from "./mcp";
 import { access } from "./access";
 import { oauth } from "./oauth";
@@ -35,6 +36,7 @@ app.route("/", preview);
 app.route("/", oauth);
 app.route("/", access);
 app.route("/", mcp);
+app.route("/", agentMedia);
 app.route("/", shares);
 
 function jsonError(status: number, code: string, hint: string) {

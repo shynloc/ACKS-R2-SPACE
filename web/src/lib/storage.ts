@@ -97,7 +97,22 @@ export function asset(item: StorageItem, zones: Zones): Item {
   const encoded = item.key.slice(zones[item.category].length).split("/").map(encodeURIComponent).join("/");
   return { ...item, path: `/${item.category}/${encoded}` };
 }
-export function link(item: Item, format: string) {
+// WebKit requires the clipboard write to begin in the original click event,
+// even if the link still needs a short-lived signature from the server.
+export async function copyLinks(values: (string | Promise<string>)[]) {
+  const text = Promise.all(values).then((lines) => lines.join("\n"));
+  if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+    const blob = text.then((value) => new Blob([value], { type: "text/plain" }));
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+  } else await navigator.clipboard.writeText(await text);
+}
+export async function link(item: Item, format: string) {
+  if (item.category === "media") {
+    const data = await api<{ url: string; markdown: string; html: string }>(
+      "objects/link?" + new URLSearchParams({ key: item.key }),
+    );
+    return format === "HTML" ? data.html : format === "Markdown" ? data.markdown : data.url;
+  }
   const url = new URL(item.path, location.origin).href;
   const image = kind(item) === "图片";
   const escaped = item.name

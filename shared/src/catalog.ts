@@ -1,5 +1,6 @@
 export const toolGroups = {
   上传: [
+    "prepare_media_upload",
     "upload_from_url",
     "upload_batch_urls",
     "upload_from_base64",

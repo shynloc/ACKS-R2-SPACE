@@ -1,3 +1,5 @@
+import { adminSession } from "../auth";
+import { objectLinks } from "../media";
 import { isHtml, extractHtml, staticView } from "../documents";
 import { saveHeader, readHeader, resetHeader } from "./ticketHeader";
 import { resumable, resume } from "./resume";
@@ -214,6 +216,17 @@ storageRoutes.post("/api/trash/:action", jsonLimit, async (c) => {
     .parse(await c.req.json());
   await resolveTrash(c.var.storage, id, action === "purge", !!publish);
   return c.json({ ok: true });
+});
+
+storageRoutes.get("/api/objects/link", async (c) => {
+  const k = key.parse(c.req.query("key")),
+    s = c.var.storage;
+  const row = await s.db
+    .prepare("SELECT name,size,content_type,etag FROM objects WHERE key=? AND is_folder=0")
+    .bind(k)
+    .first<{ name: string; size: number; content_type: string | null; etag: string | null }>();
+  if (!row || s.file(k) !== "media") throw new StorageError(404, "not_found", "Media not found.");
+  return c.json({ ok: true, ...(await objectLinks(s, k, row)) });
 });
 
 storageRoutes.get("/api/objects", async (c) => {
@@ -447,7 +460,7 @@ for (const category of ["files", "media"] as const) {
     } catch {
       invalid("Invalid URL encoding.");
     }
-    return serve(s, s.zones[category] + path, c.req.raw);
+    return serve(s, s.zones[category] + path, c.req.raw, undefined, async () => !!(await adminSession(c)));
   });
 }
 

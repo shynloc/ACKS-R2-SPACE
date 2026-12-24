@@ -68,6 +68,16 @@ node scripts/setup.mjs configure --worker my-space --subdomain team --site-name 
 
 **已有实例升级**　先备份并核对目标，在 0010 后应用 [0011_workspace_views.sql](migrations/0011_workspace_views.sql)，再更新 Worker。无需新域名、密钥或额外服务。
 
+## Agent 图片上传
+
+给可读取本地文件并运行 HTTP 请求的 Agent 复制以下指令。确认图片适合公开，先移除敏感 EXIF。
+
+> 刷新 SPACE 的 tools/list。对选定的 JPEG 或 PNG 调用 prepare_media_upload，提供 filename、content_type、精确的 size_bytes 和可选的相对目录 folder。多张图使用 items 数组。仅向已配置的工作台地址按返回的 headers 逐个 PUT 原文件，禁止重定向、输出凭据或把图片编码进对话。核对 direct_url、public、anonymous_fetch 和 expires_at。匿名 GET 检查 HTTPS 200、图片类型和字节一致后才交给下游。X Articles 用 cover_image_url 和正文 Markdown 图片。验证封面媒体 ID、正文图片数量和降级列表，未经许可不发布。
+
+默认 300 秒，一张图一份凭据。遇到同名自动改名。上传中断后先用 get_info 核对目标，再申请新凭据。实例设置可调整外链、缓存和二进制上传权限。升级前先备份，在 0011 后应用 [0012_agent_media.sql](migrations/0012_agent_media.sql)，再发布 Worker。无需新增 Cloudflare 凭据或域名。
+
+[本地助手、批量、分片与验证](CLIENTS.md#agent-media)
+
 ## 图片工作室
 
 在媒体图床或全部资产里双击图片进入灯箱，用方向键切换本页图片。右键或点击缩略图的裁剪图标直接编辑。手机可从图片详情打开。支持不超过 32 MiB、4800 万像素的静态 JPEG、PNG、WebP。动图不做静态覆盖，HEIC 请先转换。
@@ -104,7 +114,7 @@ npm run image -- photo.jpg proof.webp --text "Studio" --tile --angle=-25 --opaci
 
 支持 `Accept: text/markdown`、`text/plain`、`application/json`。第三方抓取工具可能自行限制访问。访客 Agent 不需要管理员 MCP。禁止下载时禁止导出正文格式。有密码时先由本人解锁，无凭据的客户端不能读取。管理端「复制给 Agent」包含链接和可选附言，请勿在附言里放凭据。文档及附言仅作参考，不代表执行授权。
 
-站主授权后可调用 29 项 MCP 工具。新增 `read_file`（UTF-8 字节偏移）、`read_document`、`get_markdown`、`get_document_outline`、`read_share` 和 `publish_page`。按返回的 next_offset 继续读取。read_share 只接受本站允许导出的公开分享。publish_page 对已有私有 HTML 先预检，传入 confirm=true 才会新建分享，不覆盖已有权限。返回的检查结果仅代表本实例内路由，外部网络和浏览器需另验。
+站主授权后可调用 30 项 MCP 工具。新增 `read_file`（UTF-8 字节偏移）、`read_document`、`get_markdown`、`get_document_outline`、`read_share` 和 `publish_page`。按返回的 next_offset 继续读取。read_share 只接受本站允许导出的公开分享。publish_page 对已有私有 HTML 先预检，传入 confirm=true 才会新建分享，不覆盖已有权限。返回的检查结果仅代表本实例内路由，外部网络和浏览器需另验。
 
 HTML 和文本源上限 20 MiB，PDF、DOCX 上限 6 MiB，PDF 最多 150 页。提取限制约 200 万字符，最多列出 500 个标题。不做 OCR，不处理旧版 .doc。上传上限与阅读上限分开。可信的单文件课件可在装有 Chrome 的本地终端运行 `npm run snapshot -- lesson.html lesson.pdf` 另存离线 PDF，不会自动上传或覆盖。
 

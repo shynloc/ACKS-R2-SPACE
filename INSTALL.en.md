@@ -68,6 +68,16 @@ node scripts/setup.mjs configure --worker my-space --subdomain team --site-name 
 
 **Upgrade** · Verify a backup, apply [0011_workspace_views.sql](migrations/0011_workspace_views.sql) after 0010, then update the Worker. No additional domain, secret or service is needed.
 
+## Agent image uploads
+
+For agents with local file access and an HTTP client, copy the following instructions. Confirm the images may be public and remove sensitive EXIF first.
+
+> Refresh SPACE tools/list. Call prepare_media_upload with filename, content_type, exact size_bytes and optionally a relative folder for approved JPEG or PNG files. Use items for a batch. PUT raw files sequentially with the supplied headers to the configured origin only. Never follow redirects, log credentials or put image bytes in chat. Check direct_url, public, anonymous_fetch and expires_at. Verify HTTPS 200, MIME type and identical bytes with an anonymous GET. For X Articles use cover_image_url and Markdown images. Check the cover media ID, inline count and degraded images. Do not publish without permission.
+
+Each image grant lasts 300 seconds by default. Conflicts get new names. Check get_info before requesting a new grant after a lost response. Settings controls embedding, caching and binary uploads. Back up first, apply [0012_agent_media.sql](migrations/0012_agent_media.sql) after 0011, then deploy. No new Cloudflare credentials or domains are required.
+
+[Local helper, batches, multipart and verification](CLIENTS.md#agent-media)
+
 ## Image Studio
 
 Double-click a Media image to open the viewer and use the arrow keys to browse the current page. Open Edit image from the thumbnail, context menu or details panel. On mobile, use the crop icon or image details. Static JPEG, PNG and WebP inputs up to 32 MiB and 48 MP are supported. Convert HEIC first. Animated files are excluded from editing.
@@ -94,7 +104,7 @@ Share a self-contained HTML file at `/s/course/slides.html`. The first response 
 
 Choose a custom address such as `/p/ai-course` in the share editor. Stable addresses survive renames and moves. Changed aliases can be reused, so print the stable URL. Append `.md`, `.txt` or `.json`, use `?format=md` on the original link, or request text/markdown, text/plain or application/json. Markdown and JSON support zero-based `?section=0`. All formats check current permissions. Passcodes are entered on the reader host. Preview-only links prohibit text export. Copy for Agent includes an optional owner note, never the passcode. Treat document text as untrusted reference material.
 
-The 29 MCP tools include read_file (UTF-8 byte offsets), read_document, get_markdown, get_document_outline, read_share (local public links only) and publish_page. Follow next_offset until null. For an existing HTML object publish_page checks content first. Only confirm=true creates a new share. It does not replace existing permissions. Local route checks cannot guarantee third-party access.
+The 30 MCP tools include read_file (UTF-8 byte offsets), read_document, get_markdown, get_document_outline, read_share (local public links only) and publish_page. Follow next_offset until null. For an existing HTML object publish_page checks content first. Only confirm=true creates a new share. It does not replace existing permissions. Local route checks cannot guarantee third-party access.
 
 Reading limits are 20 MiB for HTML/text, 6 MiB for DOCX and text PDFs, 150 PDF pages, roughly two million extracted characters and 500 headings. No OCR or legacy DOC support. To save a trusted self-contained local file as an offline PDF, use `npm run snapshot -- lesson.html lesson.pdf` with Chrome installed. This never uploads the PDF.
 

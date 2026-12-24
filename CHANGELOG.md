@@ -2,6 +2,11 @@
 
 ## 未发布 · Unreleased
 
+- 新增 Agent 一次性图片 PUT、批量申请、本地助手与视频分片。New one-use image PUT grants, batch preparation, local helper and binary video parts.
+- 图床支持公开、限制来源和限时签名。Media now supports public, referrer-filtered and expiring signed links.
+- 先备份，在 0011 后应用 0012_agent_media.sql。Back up and apply migration 0012 after 0011 before deploying. No new secrets are required.
+
+
 - 新增图片工作室，支持裁剪、图层水印、标注、目标体积压缩、批量副本与 ZIP。Image Studio adds cropping, layered watermarks, markup, target-size compression, batch copies and ZIP downloads.
 - 同格式替换保留直链并保存编辑前版本，支持恢复。新增离线图片处理命令。Same-format replacements keep the public URL and save recoverable revisions. Local processing is available via `npm run image`.
 - 此次图片更新沿用 0011 后的现有结构，无额外迁移或密钥。Image Studio requires no new migrations or credentials beyond the existing 0011 setup.
@@ -21,9 +26,9 @@
 - 单管理员登录、私有文档、公开图床和受控分享。Single-owner login, private documents, public media and revocable sharing.
 - 双语工作台、品牌设置、二维码分享卡片、目录分页与标签。Bilingual interface, site branding, share cards, paged folders and tags.
 - 可配置上传上限和断点续传。Configurable upload limits and resumable browser transfers.
-- MCP 提供 29 个工具及 OAuth 和个人令牌接入。29 MCP tools with OAuth and personal tokens.
+- MCP 提供 30 个工具及 OAuth 和个人令牌接入。30 MCP tools with OAuth and personal tokens.
 - 部署预检、备份、恢复和对账。Deployment checks, backup, restore and reconciliation.
 
-**升级 / Upgrade**　先备份并核对目标，再按顺序应用待执行迁移至 0011。网页回收站仍占用空间且不在归档内。保留所需项目后再备份。旧删除 API、MCP 删除和覆盖会绕过回收站。
+**升级 / Upgrade**　先备份并核对目标，再按顺序应用待执行迁移至 0012。网页回收站仍占用空间且不在归档内。保留所需项目后再备份。旧删除 API、MCP 删除和覆盖会绕过回收站。
 
-Restore wanted items from Trash before backup. Verify the archive and target before applying pending migrations through 0011. Trash uses storage and is excluded from backups. The original delete API, MCP deletion and overwrites bypass Trash.
+Restore wanted items from Trash before backup. Verify the archive and target before applying pending migrations through 0012. Trash uses storage and is excluded from backups. The original delete API, MCP deletion and overwrites bypass Trash.

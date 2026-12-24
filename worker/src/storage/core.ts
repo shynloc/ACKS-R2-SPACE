@@ -176,6 +176,16 @@ export class Storage {
     return obj;
   }
 
+  async putNew(key: string, body: Uint8Array, type: string) {
+    const obj = await this.env.BUCKET.put(key, body, {
+      onlyIf: { etagDoesNotMatch: "*" },
+      httpMetadata: { contentType: type },
+    });
+    if (!obj) throw new StorageError(412, "file_exists", "Object already exists. Prepare a fresh upload.");
+    this.a++;
+    return obj;
+  }
+
   async putMatching(key: string, body: ReadableStream | Uint8Array, type: string, etag: string) {
     const obj = await this.env.BUCKET.put(key, body, {
       onlyIf: { etagMatches: etag },

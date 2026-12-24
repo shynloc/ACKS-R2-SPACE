@@ -421,3 +421,41 @@
     animation: none;
   }
 }
+.media-policy {
+  display: grid;
+  gap: 12px;
+}
+.media-policy small {
+  margin: 0;
+  line-height: 1.55;
+}
+.media-policy select,
+.media-policy input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: 12px;
+  color: inherit;
+  padding: 8px 12px;
+  font: inherit;
+}
+.media-policy .policy-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.media-policy input[type="checkbox"] {
+  accent-color: var(--accent-link);
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.policy-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 12px;
+}

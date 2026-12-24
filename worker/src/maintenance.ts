@@ -10,6 +10,7 @@ export async function maintain(env: Env) {
   const t = now();
   await cleanExpired(s);
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM agent_media_uploads WHERE expires_at<=?").bind(t),
     env.DB.prepare("DELETE FROM login_attempts WHERE expires_at<=?").bind(t),
     env.DB.prepare("DELETE FROM sessions WHERE revoked=1 OR expires_at<=?").bind(t),
     env.DB.prepare("DELETE FROM oauth_codes WHERE used=1 OR expires_at<=?").bind(t),

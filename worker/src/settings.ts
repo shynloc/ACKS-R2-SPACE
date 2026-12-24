@@ -30,6 +30,7 @@ export function configuredEnv(env: Env, config: InstanceConfig): Env {
   // Never mutate a bindings object shared by concurrent requests.
   return {
     ...env,
+    MEDIA_POLICY: config.mediaPolicy,
     MAX_FILE_MIB: config.maxFileMiB,
     MCP_IMPORT_HOSTS: env.MCP_IMPORT_HOSTS ?? config.importHosts,
     HTML_PREVIEW_ENABLED:
@@ -118,7 +119,7 @@ settings.get("/api/settings", async (c) => c.json(await describe(c.env, new URL(
 for (const mode of ["manual", "check"] as const) {
   settings.post(
     mode === "manual" ? "/api/settings" : "/api/settings/check",
-    bodyLimit({ maxSize: 32 * 1024 }),
+    bodyLimit({ maxSize: 40 * 1024 }),
     async (c) => {
       const origin = new URL(c.req.url).origin;
       await validateInstance(c.env, origin, await c.req.json(), mode);
@@ -128,7 +129,7 @@ for (const mode of ["manual", "check"] as const) {
 }
 settings.use("*", async (c, next) => {
   if (
-    /^\/(api\/(ticket-header|objects|browse|trash|uploads|stats|meta|shares|preview|access|public\/shares)|files|media|s|p|mcp|authorize|token|register|revoke|\.well-known)(\/|$)/.test(
+    /^\/(api\/(agent\/uploads|ticket-header|objects|browse|trash|uploads|stats|meta|shares|preview|access|public\/shares)|files|media|s|p|mcp|authorize|token|register|revoke|\.well-known)(\/|$)/.test(
       c.req.path,
     )
   ) {

@@ -23,6 +23,7 @@
     "test:watch": "vitest",
     "db:migrate:local": "wrangler d1 migrations apply acks-r2-space --local",
     "cf:types": "wrangler types worker/worker-configuration.d.ts --strict-vars false",
+    "agent:image": "node scripts/agent-image.mjs",
     "image": "node scripts/image-studio.mjs",
     "snapshot": "node scripts/snapshot.mjs",
     "doctor": "node scripts/doctor.mjs",

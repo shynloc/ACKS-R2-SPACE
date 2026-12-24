@@ -1,3 +1,4 @@
+import { cacheControl, mediaAllowed, policy } from "../media";
 import { objectName, type PreviewType } from "../../../shared/src/index";
 import { Storage, StorageError } from "./core";
 
@@ -23,13 +24,21 @@ function byteRange(raw: string, size: number) {
   return { offset, length: end - offset + 1 };
 }
 type Access = { etag: string; download: boolean };
-export async function serve(s: Storage, key: string, req: Request, share?: Access) {
+export async function serve(
+  s: Storage,
+  key: string,
+  req: Request,
+  share?: Access,
+  admin?: () => Promise<boolean>,
+) {
   const category = s.file(key);
   const row = await s.db
     .prepare("SELECT etag,size,content_type FROM objects WHERE key=? AND is_folder=0 AND category=?")
     .bind(key, category)
     .first<{ etag: string; size: number; content_type: string | null }>();
   if (!row || (share && share.etag !== row.etag)) throw new StorageError(404, "not_found", "文件不存在。");
+  if (category === "media" && !(await mediaAllowed(s.env, key, row.etag, req)) && !(await admin?.()))
+    throw new StorageError(403, "media_restricted", "This media link is restricted or expired.");
   const name = objectName(key);
   const filename = encodeURIComponent(name).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16));
   const type = row.content_type || "application/octet-stream";
@@ -48,6 +57,7 @@ export async function serve(s: Storage, key: string, req: Request, share?: Acces
         : "default-src 'none'; sandbox",
     ETag: '"' + row.etag + '"',
   });
+  if (category === "media") headers.set("Cache-Control", cacheControl(policy(s.env)));
   if (share && preview === "pdf") headers.set("X-Frame-Options", "SAMEORIGIN");
   const etag = headers.get("ETag");
   const matched = req.headers

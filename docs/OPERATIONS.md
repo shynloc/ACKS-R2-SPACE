@@ -62,7 +62,7 @@ npm run workspace -- compare --local --from "$COPY"
 
 ## 在新实例演练恢复
 
-仅使用**全新、私有、离线、无并发写入**的目标。先应用 0001–0011，勿先登录或开放访问。先核对摘要、数量、容量、媒体和分享范围，再写入。
+仅使用**全新、私有、离线、无并发写入**的目标。先应用 0001–0012，勿先登录或开放访问。先核对摘要、数量、容量、媒体和分享范围，再写入。
 
 ```sh
 TARGET="$(mktemp -d)"
@@ -122,7 +122,7 @@ npx wrangler d1 migrations apply DB --local --persist-to "$TARGET"
 npm run restore -- --local --state "$TARGET" --from "$COPY" --digest "$DIGEST" --origin http://127.0.0.1:8788
 ```
 
-The last command previews changes. Only restore into an empty private offline target with migrations 0001–0011 and no concurrent writers. Append `--apply` to write. Include `--publish-media` only after reviewing the media that will become public. Shares are revoked unless you opt into original statuses with `--activate-shares`. Existing passcodes require separate provision of the original `SESSION_SECRET`. Guests must unlock again and clients must reauthorize. Preview and import settings are reset. Recheck deployment overrides, hostnames and storage prefixes.
+The last command previews changes. Only restore into an empty private offline target with migrations 0001–0012 and no concurrent writers. Append `--apply` to write. Include `--publish-media` only after reviewing the media that will become public. Shares are revoked unless you opt into original statuses with `--activate-shares`. Existing passcodes require separate provision of the original `SESSION_SECRET`. Guests must unlock again and clients must reauthorize. Preview and import settings are reset. Recheck deployment overrides, hostnames and storage prefixes.
 
 For real cloud resources, replace local flags with `--remote --config wrangler.production.jsonc` using the appropriate source or destination account and strict JSON configuration. The target HTTPS origin must match PUBLIC_BASE_URL. Remote bindings can incur costs outside the application meter. Local `--state` uses the Wrangler persist-to root. Backups default to backups/ and accept a fresh `--out` directory there or outside the repository.
 
@@ -139,3 +139,9 @@ npm run upgrade -- --config wrangler.production.jsonc --rollback "$RECEIPT"
 ```
 
 The first command checks inventory and active bindings, lists migrations and performs a dry run. The second requires release approval. Omitting `--from` creates a fresh archive. Upgrade verifies the backup and records a D1 bookmark, prior Worker version and digest under .acks/ before migrations, publication with retained variables and readiness checks. Set RECEIPT to the specific upgrade record. The last command previews a Worker rollback. Check compatibility and finish new multipart tasks before appending `--apply`. Returning to M5 requires removing the newer maxFileMiB setting. Only a matching review or verified receipt is eligible. Partial releases require manual review. No automatic D1, R2 or DNS reversal occurs.
+
+## M14 · Agent media
+
+先备份并核对绑定，再在 0011 后执行 0012_agent_media.sql 并发布 Worker。新表只保存短期凭据摘要和上传状态，逻辑备份不包含这些凭据。无新增环境变量。默认媒体访问策略保持不变。仅在确认全部媒体可以公开且已移除 instance_settings.config 中新增的 mediaPolicy 后，才可以回退到不支持该策略的旧 Worker。否则先阻止公开读取，并使用支持该策略的版本修复。不要删除已写入的 R2 对象。
+
+Verify the backup and bindings. Apply 0012_agent_media.sql after 0011 before publishing. Temporary grant hashes and session data stay out of logical backups. Existing public behavior is unchanged. No additional variables are needed. An older Worker cannot enforce restricted media or parse mediaPolicy. Roll back to such a version only after confirming all media can be public and removing the new optional field. Otherwise block reads first and fix forward. Retain stored files.

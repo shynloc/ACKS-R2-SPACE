@@ -2,7 +2,7 @@
 
 ![ACKS R2 SPACE · Private files. Public media. Links you can revoke.](brand/en-cover.png)
 
-<p align="center"><img src="brand/specs.svg" alt="Node.js 24+ · Cloudflare Workers · 29 MCP tools · OAuth · MITNC 1.0" width="512"></p>
+<p align="center"><img src="brand/specs.svg" alt="Node.js 24+ · Cloudflare Workers · 30 MCP tools · OAuth · MITNC 1.0" width="512"></p>
 
 **Keep files in your own Cloudflare account.** Send a client a QR card for a PDF, copy a Markdown image link for a blog post, or ask your AI client to find a document, organize a folder or revoke a share.
 
@@ -94,6 +94,16 @@ Sign in, check Settings and run `npm run doctor -- https://YOUR-HOST`. If setup 
 - **Batch actions.** The page gallery holds 18 items per page, other libraries 40. Selection stays on one page. Filters and sorting cover the whole result set. Move, tag, download, share or delete in batches. Folder operations count descendants toward the limit of 40.
 - **Recovery.** Web deletions stay in Trash and consume storage until permanent removal. Overwrites, the original delete API and MCP deletes bypass Trash. Restore wanted items before backing up. Archives exclude Trash.
 
+## Agent image uploads
+
+For agents with local file access and an HTTP client, copy the following instructions. Confirm the images may be public and remove sensitive EXIF first.
+
+> Refresh SPACE tools/list. Call prepare_media_upload with filename, content_type, exact size_bytes and optionally a relative folder for approved JPEG or PNG files. Use items for a batch. PUT raw files sequentially with the supplied headers to the configured origin only. Never follow redirects, log credentials or put image bytes in chat. Check direct_url, public, anonymous_fetch and expires_at. Verify HTTPS 200, MIME type and identical bytes with an anonymous GET. For X Articles use cover_image_url and Markdown images. Check the cover media ID, inline count and degraded images. Do not publish without permission.
+
+Each image grant lasts 300 seconds by default. Conflicts get new names. Check get_info before requesting a new grant after a lost response. Settings controls embedding, caching and binary uploads. Back up first, apply [0012_agent_media.sql](migrations/0012_agent_media.sql) after 0011, then deploy. No new Cloudflare credentials or domains are required.
+
+[Local helper, batches, multipart and verification](CLIENTS.md#agent-media)
+
 ## Image Studio
 
 ![Local logo and text layers in the browser editor](brand/en-studio.png)
@@ -116,9 +126,9 @@ In Connections, select the client and copy your instance's command. Prefer OAuth
 codex mcp add acks_space --url https://workspace.example.org/mcp
 ```
 
-| 29 tools | Examples |
+| 30 tools | Examples |
 | --- | --- |
-| 7 upload tools | `upload_init`, `upload_chunk`, `upload_finish` |
+| 8 upload tools | `prepare_media_upload`, `upload_init`, `upload_chunk`, `upload_finish` |
 | 6 reading and publishing tools | `get_markdown`, `read_share`, `publish_page` |
 | 6 queries | `list_objects`, `search_objects`, `get_storage_stats` |
 | 5 management tools | `create_folder`, `move_object`, `update_tags` |

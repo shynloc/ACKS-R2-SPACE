@@ -71,6 +71,15 @@ auth.use("*", async (c, next) => {
     c.header("Referrer-Policy", "no-referrer");
     return next();
   }
+  if (
+    c.req.method === "PUT" &&
+    /^\/api\/agent\/uploads\/[a-f0-9-]{36}(?:\/parts\/\d{1,3})?$/.test(url.pathname)
+  ) {
+    // Only a one-use bearer is accepted here, never an administrator cookie.
+    const origin = c.req.header("origin");
+    if (origin && origin !== url.origin) return c.json({ ok: false, code: "bad_origin" }, 403);
+    return next();
+  }
   if (!read && (c.req.header("origin") !== url.origin || c.req.header("sec-fetch-site") === "cross-site")) {
     return c.json({ ok: false, code: "bad_origin", hint: "Use the same origin." }, 403);
   }
@@ -88,8 +97,7 @@ auth.use("*", async (c, next) => {
     // Never vary public media by admin cookies. Only successful reads are cacheable.
     await next();
     c.header("Cross-Origin-Resource-Policy", "cross-origin");
-    if ([200, 206, 304].includes(c.res.status))
-      c.header("Cache-Control", "public, max-age=300, must-revalidate");
+    if (![200, 206, 304].includes(c.res.status)) c.header("Cache-Control", "private, no-store");
     return;
   }
   if (read && (/^\/(assets|icons)\//.test(path) || path === "/manifest.webmanifest")) return next();
@@ -110,22 +118,13 @@ auth.use("*", async (c, next) => {
     return;
   }
   if (path.startsWith("/_system/")) return c.notFound();
-  const token = getCookie(c, cookie(url));
-  if (configured(c.env) && token && /^[a-f0-9]{64}$/.test(token)) {
-    const id = await digest(c.env, "session", token);
-    const session = await c.env.DB.prepare(
-      "SELECT expires_at FROM sessions WHERE id_hash=? AND revoked=0 AND expires_at>?",
-    )
-      .bind(id, now())
-      .first<{ expires_at: number }>();
-    if (session) {
-      c.set("session", id);
-      c.set("expires", session.expires_at);
-      await next();
-      // Static Assets and R2 responses can supply their own cache headers.
-      c.header("Cache-Control", "private, no-store");
-      return;
-    }
+  const session = await adminSession(c);
+  if (session) {
+    c.set("session", session.id);
+    c.set("expires", session.expires);
+    await next();
+    c.header("Cache-Control", "private, no-store");
+    return;
   }
   if (read && !/^\/(media|files|api)(\/|$)/.test(path)) return c.redirect("/admin/login", 303);
   return c.json({ ok: false, code: "unauthorized", hint: "请先登录。" }, 401);
@@ -264,4 +263,21 @@ export async function checkOwner(env: Env, ip: string, form: URLSearchParams) {
   }
   await env.DB.prepare("DELETE FROM login_attempts WHERE source=?").bind(source).run();
   return 200;
+}
+
+export async function adminSession<T extends { Bindings: Env }>(c: Context<T>) {
+  const url = new URL(c.req.url);
+  const token = getCookie(c, cookie(url));
+  if (configured(c.env) && token && /^[a-f0-9]{64}$/.test(token)) {
+    const id = await digest(c.env, "session", token);
+    const session = await c.env.DB.prepare(
+      "SELECT expires_at FROM sessions WHERE id_hash=? AND revoked=0 AND expires_at>?",
+    )
+      .bind(id, now())
+      .first<{ expires_at: number }>();
+    if (session) {
+      return { id, expires: session.expires_at };
+    }
+  }
+  return false;
 }

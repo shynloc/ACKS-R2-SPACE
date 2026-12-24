@@ -42,7 +42,7 @@ import { useLibrary } from "../hooks/useLibrary";
 import { StoragePage, type Actions } from "../pages/StoragePage";
 import { Account } from "../pages/Account";
 
-import { post, errorText, link, type Item } from "../lib/storage";
+import { post, errorText, copyLinks, link, type Item } from "../lib/storage";
 import type { Option } from "../components/glass/Controls";
 
 const Workspace = lazy(() => import("../pages/Workspace").then((m) => ({ default: m.Workspace })));
@@ -327,7 +327,7 @@ export function AppShell() {
       library.stats?.html_preview_enabled ? "/api/preview?" + new URLSearchParams({ key: item.key }) : "",
     copy: async (item, format) => {
       try {
-        await navigator.clipboard.writeText(link(item, format));
+        await copyLinks([link(item, format)]);
         setNotice(tr("已复制", "Copied") + format);
       } catch {
         setNotice(

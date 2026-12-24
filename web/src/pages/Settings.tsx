@@ -16,6 +16,8 @@ import {
   ImagePlus,
 } from "lucide-react";
 import {
+  defaultMediaPolicy,
+  type MediaPolicy,
   DEFAULT_FILE_MIB,
   MAX_FILE_MIB,
   instanceSchema,
@@ -27,7 +29,7 @@ import { api, post, errorText } from "../lib/storage";
 const TicketHeader = lazy(() =>
   import("../components/TicketHeader").then((m) => ({ default: m.TicketHeader })),
 );
-const fields: [keyof InstanceConfig, string][] = [
+const fields: [Exclude<keyof InstanceConfig, "mediaPolicy">, string][] = [
   ["publicBaseUrl", tr("工作台地址", "Workspace URL")],
   ["previewBaseUrl", tr("独立预览地址（可选）", "Isolated preview URL (optional)")],
   ["filesPrefix", tr("文档前缀", "Files prefix")],
@@ -89,13 +91,15 @@ export function Settings({ embedded = false }: { embedded?: boolean } = {}) {
         const issue = parsed.error.issues[0];
         const field = issue.path[0];
         const help =
-          field === "importHosts"
-            ? "Use up to 32 public hostnames without schemes, wildcards, ports or paths."
-            : field === "maxFileMiB"
-              ? "Choose a whole number from 1 to 4096 MiB."
-              : field === "siteName"
-                ? "Use 1–40 characters for the site name."
-                : "Check the URLs and folder prefixes. Use different hosts for preview and the workspace.";
+          field === "mediaPolicy"
+            ? "Check the media limits and enter valid hostnames for referral restrictions."
+            : field === "importHosts"
+              ? "Use up to 32 public hostnames without schemes, wildcards, ports or paths."
+              : field === "maxFileMiB"
+                ? "Choose a whole number from 1 to 4096 MiB."
+                : field === "siteName"
+                  ? "Use 1–40 characters for the site name."
+                  : "Check the URLs and folder prefixes. Use different hosts for preview and the workspace.";
         throw new Error(tr(issue.message, help));
       }
       const result = await post<SettingsState>(save ? "settings" : "settings/check", parsed.data);
@@ -127,6 +131,11 @@ export function Settings({ embedded = false }: { embedded?: boolean } = {}) {
     } finally {
       setBusy(false);
     }
+  }
+  const policy = config?.mediaPolicy ?? defaultMediaPolicy;
+  function changePolicy(patch: Partial<MediaPolicy>) {
+    setMessage("");
+    setConfig((old) => (old ? { ...old, mediaPolicy: { ...policy, ...patch } } : old));
   }
   const ready = state?.source && state.config.publicBaseUrl === location.origin;
   return (
@@ -370,6 +379,143 @@ export function Settings({ embedded = false }: { embedded?: boolean } = {}) {
                   "The name and logo are visible on the sign-in page, workspace, share cards and visitor pages. Choose a PNG, JPEG or WebP up to 5 MB.",
                 )}
               </small>
+            </fieldset>
+            <fieldset className="site-brand media-policy" disabled={busy}>
+              <legend>{tr("图床与外链", "Media & embedding")}</legend>
+              <label>
+                {tr("全站图片与媒体直链", "Site-wide media access")}
+                <select
+                  name="mediaMode"
+                  value={policy.mode}
+                  onChange={(e) =>
+                    changePolicy({
+                      mode: e.target.value as MediaPolicy["mode"],
+                      hosts: policy.mode === "hosts" && !policy.hosts?.trim() ? undefined : policy.hosts,
+                    })
+                  }
+                >
+                  <option value="public">{tr("公开 · 长期有效", "Public · no expiry")}</option>
+                  <option value="hosts">{tr("限制引用来源", "Allowed referrers")}</option>
+                  <option value="signed">{tr("限时签名链接", "Expiring signed links")}</option>
+                </select>
+              </label>
+              {policy.mode === "public" ? (
+                <>
+                  <small>
+                    {tr(
+                      "允许博客、Agent 与 X Publisher 匿名取图。链接长期有效，删除或移动会影响已有引用。",
+                      "Blogs, agents and X Publisher can fetch without cookies. Links last until the file moves or is removed.",
+                    )}
+                  </small>
+                  <label>
+                    {tr("缓存时间（秒，0 为禁用）", "Cache seconds (0 disables caching)")}
+                    <input
+                      type="number"
+                      required
+                      name="cacheSeconds"
+                      min={0}
+                      max={86400}
+                      value={Number.isNaN(policy.cacheSeconds) ? "" : policy.cacheSeconds}
+                      onChange={(e) => changePolicy({ cacheSeconds: e.target.valueAsNumber })}
+                    />
+                  </label>
+                </>
+              ) : (
+                <>
+                  <small>
+                    {tr(
+                      "会影响所有现有外链，包括博客配图。已缓存的副本可能保留到原缓存到期。",
+                      "This affects all existing embeds. Cached copies can remain until their previous cache lifetime ends.",
+                    )}
+                  </small>
+                  {policy.mode === "hosts" ? (
+                    <>
+                      <label>
+                        {tr("允许的域名，逗号分隔", "Allowed hostnames, comma separated")}
+                        <input
+                          required
+                          name="mediaHosts"
+                          placeholder="blog.example.org"
+                          value={policy.hosts ?? ""}
+                          onChange={(e) => changePolicy({ hosts: e.target.value })}
+                        />
+                      </label>
+                      <label className="policy-check">
+                        <input
+                          type="checkbox"
+                          checked={policy.allowEmptyReferer}
+                          onChange={(e) => changePolicy({ allowEmptyReferer: e.target.checked })}
+                        />
+                        {tr("允许无 Referer 请求", "Allow requests without a Referer")}
+                      </label>
+                      <small>
+                        {tr(
+                          "来源可伪造。关闭无来源请求可能阻止外部服务取图。",
+                          "Referrers can be forged. Blocking empty referrers can break server-side fetching.",
+                        )}
+                      </small>
+                    </>
+                  ) : (
+                    <label>
+                      {tr("签名有效期（60–2592000 秒）", "Link lifetime (60–2592000 seconds)")}
+                      <input
+                        required
+                        type="number"
+                        min={60}
+                        max={2592000}
+                        name="linkSeconds"
+                        value={policy.linkSeconds || ""}
+                        onChange={(e) => changePolicy({ linkSeconds: e.target.valueAsNumber })}
+                      />
+                    </label>
+                  )}
+                </>
+              )}
+              <label className="policy-check">
+                <input
+                  type="checkbox"
+                  name="agentEnabled"
+                  checked={policy.agentEnabled}
+                  onChange={(e) => changePolicy({ agentEnabled: e.target.checked })}
+                />
+                {tr("允许 Agent 二进制上传", "Enable binary agent uploads")}
+              </label>
+              {policy.agentEnabled && (
+                <>
+                  <div className="policy-limits">
+                    <label>
+                      {tr("上传凭据（30–600 秒）", "Grant lifetime (30–600 s)")}
+                      <input
+                        type="number"
+                        min={30}
+                        max={600}
+                        name="uploadSeconds"
+                        required
+                        value={policy.uploadSeconds || ""}
+                        onChange={(e) => changePolicy({ uploadSeconds: e.target.valueAsNumber })}
+                      />
+                    </label>
+                    <label>
+                      {tr("每张图片（1–20 MiB）", "Per image (1–20 MiB)")}
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        name="uploadMiB"
+                        required
+                        value={policy.uploadMiB || ""}
+                        onChange={(e) => changePolicy({ uploadMiB: e.target.valueAsNumber })}
+                      />
+                    </label>
+                  </div>
+                  <small>
+                    {tr(
+                      "JPEG 和 PNG 使用一次性凭据，视频使用分片上传。均受单文件上限约束，不覆盖原文件。",
+                      "Single-use grants for JPEG and PNG, multipart uploads for video. The workspace limit applies. Files are never overwritten.",
+                    )}
+                  </small>
+                </>
+              )}
             </fieldset>
             {ready && (
               <Suspense>

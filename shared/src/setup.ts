@@ -58,9 +58,25 @@ const imports = z
     return hosts.length <= 32 && hosts.every(publicHost);
   }, "请填写最多 32 个完整的公网主机名，不含 IP、通配符、端口或路径。")
   .transform((raw) => importDomains(raw).join(",") || undefined);
+export const mediaPolicySchema = z
+  .strictObject({
+    mode: z.enum(["public", "hosts", "signed"]).default("public"),
+    hosts: imports.optional(),
+    allowEmptyReferer: z.boolean().default(true),
+    cacheSeconds: z.int().min(0).max(86400).default(300),
+    linkSeconds: z.int().min(60).max(2592000).default(86400),
+    agentEnabled: z.boolean().default(true),
+    uploadSeconds: z.int().min(30).max(600).default(300),
+    uploadMiB: z.int().min(1).max(20).default(20),
+  })
+  .refine((p) => p.mode !== "hosts" || !!p.hosts, "请填写允许引用图片的网站域名。");
+export type MediaPolicy = z.infer<typeof mediaPolicySchema>;
+export const defaultMediaPolicy = mediaPolicySchema.parse({});
+
 export const instanceSchema = z
   .strictObject({
     ...brandSchema.shape,
+    mediaPolicy: mediaPolicySchema.optional(),
     importHosts: imports.optional(),
     maxFileMiB: z.int().min(1).max(MAX_FILE_MIB).optional(),
     publicBaseUrl: origin,

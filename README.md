@@ -2,7 +2,7 @@
 
 ![ACKS R2 SPACE · 私有文档，公开图床，随时可撤销的分享](brand/zh-cover.png)
 
-<p align="center"><img src="brand/specs.svg" alt="Node.js 24+ · Cloudflare Workers · 29 个 MCP 工具 · OAuth · MITNC 1.0" width="512"></p>
+<p align="center"><img src="brand/specs.svg" alt="Node.js 24+ · Cloudflare Workers · 30 个 MCP 工具 · OAuth · MITNC 1.0" width="512"></p>
 
 **把文件留在自己的 Cloudflare 账号里。** 上传一份 PDF，给客户发一张带二维码的分享卡。把博客配图放到图床，复制 Markdown 就能引用。也可以让常用的 AI 客户端帮你查找文件、整理目录、撤销分享。
 
@@ -94,6 +94,16 @@ npm run setup -- launch
 - **批量管理**　网页库每页 18 项，其他资产列表每页 40 项。选择范围限当前页，筛选与排序覆盖整个结果集。支持批量移动、标签、下载、分享和删除，目录操作需把后代计入 40 项上限。
 - **删除与恢复**　网页回收站没有自动过期，仍占用存储空间。覆盖写入、原删除 API 和 MCP 删除绕过回收站。常规备份不含回收站，先恢复想保留的文件。
 
+## Agent 图片上传
+
+给可读取本地文件并运行 HTTP 请求的 Agent 复制以下指令。确认图片适合公开，先移除敏感 EXIF。
+
+> 刷新 SPACE 的 tools/list。对选定的 JPEG 或 PNG 调用 prepare_media_upload，提供 filename、content_type、精确的 size_bytes 和可选的相对目录 folder。多张图使用 items 数组。仅向已配置的工作台地址按返回的 headers 逐个 PUT 原文件，禁止重定向、输出凭据或把图片编码进对话。核对 direct_url、public、anonymous_fetch 和 expires_at。匿名 GET 检查 HTTPS 200、图片类型和字节一致后才交给下游。X Articles 用 cover_image_url 和正文 Markdown 图片。验证封面媒体 ID、正文图片数量和降级列表，未经许可不发布。
+
+默认 300 秒，一张图一份凭据。遇到同名自动改名。上传中断后先用 get_info 核对目标，再申请新凭据。实例设置可调整外链、缓存和二进制上传权限。升级前先备份，在 0011 后应用 [0012_agent_media.sql](migrations/0012_agent_media.sql)，再发布 Worker。无需新增 Cloudflare 凭据或域名。
+
+[本地助手、批量、分片与验证](CLIENTS.md#agent-media)
+
 ## 图片工作室
 
 ![在图床中裁剪照片，调整比例、旋转和翻转](brand/zh-studio.png)
@@ -116,9 +126,9 @@ npm run setup -- launch
 codex mcp add acks_space --url https://workspace.example.org/mcp
 ```
 
-| 29 个工具 | 示例 |
+| 30 个工具 | 示例 |
 | --- | --- |
-| 上传 7 项 | `upload_init`、`upload_chunk`、`upload_finish` |
+| 上传 8 项 | `prepare_media_upload`、`upload_init`、`upload_chunk`、`upload_finish` |
 | 阅读与发布 6 项 | `get_markdown`、`read_share`、`publish_page` |
 | 查询 6 项 | `list_objects`、`search_objects`、`get_storage_stats` |
 | 管理 5 项 | `create_folder`、`move_object`、`update_tags` |

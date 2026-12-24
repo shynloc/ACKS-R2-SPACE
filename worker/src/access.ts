@@ -37,7 +37,7 @@ export async function bearer(env: Env, header?: string) {
     ).bind(t, ...args, t - 60),
     env.DB.prepare("SELECT id FROM " + table + " WHERE " + predicate).bind(...args),
   ]);
-  return active.results.length === 1;
+  return active.results.length === 1 ? hash : false;
 }
 
 export const access = new Hono<{ Bindings: Env }>();

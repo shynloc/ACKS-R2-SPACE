@@ -1,3 +1,5 @@
+import { prepare, prepareFields, prepareVideo } from "./agentMedia";
+import { objectLinks } from "./media";
 import { readDocument, sharedDocument, section, isHtml, readable, type Source } from "./documents";
 import { resolveLink } from "./reader";
 import { active, htmlTarget } from "./shareAccess";
@@ -47,7 +49,7 @@ function failure(e: unknown) {
   if (e instanceof z.ZodError) return { code: "invalid_request", hint: e.issues[0].message };
   return { code: "tool_failed", hint: "Check the request and storage availability." };
 }
-function serverFor(s: Storage) {
+function serverFor(s: Storage, grant: string) {
   const server = new McpServer(
     { name: APP_NAME, version: APP_VERSION },
     { capabilities: { tools: { listChanged: false } } },
@@ -72,37 +74,32 @@ function serverFor(s: Storage) {
       },
     );
   }
-  async function info(k: string) {
+  async function metadata(k: string) {
     s.category(k);
     const row = await s.db
       .prepare("SELECT * FROM objects WHERE key=?")
       .bind(k)
-      .first<{ name: string; tags: string; content_type: string | null; is_folder: number }>();
+      .first<{
+        name: string;
+        size: number;
+        etag: string | null;
+        tags: string;
+        content_type: string | null;
+        is_folder: number;
+      }>();
     if (!row) throw new StorageError(404, "not_found", "Check the object key.");
-    return { ...row, tags: JSON.parse(row.tags), ...(!row.is_folder ? links(k, row) : {}) };
+    return row;
   }
-  function links(k: string, row: { name: string; content_type: string | null }) {
-    const zone = s.file(k);
-    const url =
-      s.env.PUBLIC_BASE_URL +
-      "/" +
-      zone +
-      "/" +
-      k.slice(s.zones[zone].length).split("/").map(encodeURIComponent).join("/");
-    const title = row.name
-      .replaceAll("&", "&amp;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;");
-    const image = row.content_type?.startsWith("image/");
-    const md = row.name.replace(/[\\[\]]/g, "\\$&");
-    return {
-      url,
-      public: zone === "media",
-      markdown: (image ? "!" : "") + "[" + md + "](<" + url + ">)",
-      html: image ? '<img src="' + url + '" alt="' + title + '">' : '<a href="' + url + '">' + title + "</a>",
-    };
+  async function info(k: string) {
+    const row = await metadata(k);
+    return { ...row, tags: JSON.parse(row.tags), ...(!row.is_folder ? await objectLinks(s, k, row) : {}) };
   }
+  tool(
+    "prepare_media_upload",
+    "Preferred for local JPEG/PNG files. Send filename, content_type and exact size_bytes, optionally relative folder, conflict (rename or reject), expires_in. Or send items (1-20 objects). PUT each local binary sequentially with the returned headers and URL once. Never print credentials. Use the PUT response direct_url for external publishers when anonymous_fetch is true. Do not send base64. Requires local file and HTTP access.",
+    prepareFields,
+    (input) => prepare(s, grant, input),
+  );
   tool("list_objects", "List a directory. Use returned cursor for the next page.", page, (p) => list(s, p));
   tool("list_folders", "List child directories.", page, (p) => list(s, { ...p, foldersOnly: true }));
   tool(
@@ -119,12 +116,11 @@ function serverFor(s: Storage) {
   });
   tool(
     "get_links",
-    "URL, Markdown and HTML. File URLs require an admin session. Use create_share for visitors.",
+    "Media direct_url returns raw bytes. Check visibility, expires_at and anonymous_fetch before embedding. Private files have direct_url=null. Use create_share for files only.",
     file,
     async ({ key }) => {
       s.file(key);
-      const { url, markdown, html, public: visible } = await info(key);
-      return { url, markdown, html, public: visible };
+      return objectLinks(s, key, await metadata(key));
     },
   );
   tool("create_folder", "Create a folder. End its key with /.", file, ({ key }) => createFolder(s, key));
@@ -170,15 +166,21 @@ function serverFor(s: Storage) {
   );
   tool(
     "upload_init",
-    "Provide total_size in bytes for large files. Follow the returned chunk_bytes and max_chunks. Encode each chunk separately as base64. Above 1 MiB use full 512 KiB chunks except the last. Set legacy_chunks=true only for 48 KiB clients.",
+    "For media MP4/MOV/WebM, set transport=binary and total_size for short-lived PUT grants. Use resume_id to rotate the grant and continue from next_index. Send raw parts sequentially, then upload_finish. Otherwise use base64. Follow the returned chunk_bytes and max_chunks. Encode each chunk separately as base64. Above 1 MiB use full 512 KiB chunks except the last. Set legacy_chunks=true only for 48 KiB clients.",
     {
       key,
       content_type: mime,
+      transport: z.enum(["binary", "base64"]).optional(),
+      resume_id: z.uuid().optional(),
       total_size: z.int().nonnegative().optional(),
       legacy_chunks: z.boolean().optional(),
     },
     (p) => {
       const size = p.total_size ?? 0;
+      if (p.transport === "binary" && !p.legacy_chunks)
+        return prepareVideo(s, grant, p.key, p.content_type, size, p.resume_id);
+      if (p.resume_id || p.transport === "binary")
+        throw new StorageError(400, "invalid_transport", "Use binary without legacy chunks.");
       if (p.legacy_chunks && size > CHUNK_BYTES * MAX_CHUNKS)
         throw new StorageError(413, "upload_too_large", "Disable legacy_chunks and follow chunk_bytes.");
       return init(
@@ -198,11 +200,14 @@ function serverFor(s: Storage) {
     { ...upload, index: z.int().nonnegative(), base64_data: z.string() },
     (p) => chunk(s, p.upload_id, p.index, p.base64_data),
   );
-  tool("upload_finish", "Assemble the multipart upload.", upload, (p) => finish(s, p.upload_id));
+  tool("upload_finish", "Assemble the multipart upload.", upload, async (p) => {
+    const item = await finish(s, p.upload_id);
+    return item.category === "media" ? { ...item, ...(await objectLinks(s, item.key, item)) } : item;
+  });
   tool("upload_abort", "Abort an unfinished multipart upload.", upload, (p) => abort(s, p.upload_id));
   tool(
     "upload_from_base64",
-    "Write up to 1 MiB. Replacing a file removes its shares.",
+    "For programmatic clients only. Prefer prepare_media_upload for local images. Write up to 1 MiB. Replacing a file removes its shares.",
     { key, content_type: mime, base64_data: z.string() },
     async (p) => {
       const large = () =>
@@ -444,7 +449,8 @@ export const mcp = new Hono<{ Bindings: Env }>();
 mcp.all("/mcp", async (c) => {
   const origin = c.req.header("origin");
   if (origin && origin !== c.env.PUBLIC_BASE_URL) return c.json({ error: "bad_origin" }, 403);
-  if (!(await bearer(c.env, c.req.header("authorization")))) {
+  const grant = await bearer(c.env, c.req.header("authorization"));
+  if (!grant) {
     c.header(
       "WWW-Authenticate",
       'Bearer resource_metadata="' +
@@ -458,7 +464,7 @@ mcp.all("/mcp", async (c) => {
     return c.body(null, 405);
   }
   const s = new Storage(c.env);
-  const server = serverFor(s);
+  const server = serverFor(s, grant);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

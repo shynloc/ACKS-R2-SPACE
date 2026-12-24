@@ -3,7 +3,15 @@
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash, randomUUID, randomBytes } from "node:crypto";
-import { realpathSync, mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
+import {
+  mkdirSync,
+  realpathSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+  existsSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createServer } from "node:net";
@@ -12,6 +20,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { chromium } from "playwright-core";
+import { makeUploader } from "./agent-image.mjs";
 import { doctor } from "./doctor.mjs";
 
 if (process.argv.length > 3 || (process.argv[2] && process.argv[2] !== "--report"))
@@ -242,7 +251,7 @@ async function oauth(origin, page) {
       new StreamableHTTPClientTransport(new URL(resource), { requestInit: { headers, redirect: "error" } }),
     );
     const { tools } = await client.listTools();
-    assert.equal(new Set(tools.map((t) => t.name)).size, 29);
+    assert.equal(new Set(tools.map((t) => t.name)).size, 30);
     const stats = await client.callTool({ name: "get_storage_stats", arguments: {} });
     assert(!stats.isError);
     const totals = JSON.parse(stats.content[0].text).total;
@@ -265,6 +274,21 @@ async function oauth(origin, page) {
       assert(!reply.isError, name);
       return JSON.parse(reply.content[0].text);
     };
+    step = "agent-image";
+    const pixel = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    );
+    writeFileSync(join(root, "example.png"), pixel);
+    const upload = makeUploader({ client, origin, root });
+    const photo = await upload({ path: "example.png" });
+    assert(photo.verified && photo.public && photo.direct_url === origin + "/media/example.png");
+    assert(!JSON.stringify(photo).includes("Bearer"));
+    mkdirSync(join(root, "approved"));
+    await assert.rejects(
+      makeUploader({ client, origin, root: join(root, "approved") })({ path: "../example.png" }),
+    );
+    await call("delete_objects", { keys: [photo.key], confirm: true });
     step = "reader-preflight";
     const draft = await call("publish_page", { key });
     assert(!draft.published && draft.preflight.characters > 0);
@@ -647,7 +671,7 @@ const result = {
   format: "acks-local-acceptance/1",
   passed: stages,
   stoppedAt: process.exitCode ? stage : null,
-  tools: stages.includes("oauth-mcp-revocation") ? 29 : null,
+  tools: stages.includes("oauth-mcp-revocation") ? 30 : null,
 };
 console.log(JSON.stringify(result));
 if (process.argv[2] === "--report") {

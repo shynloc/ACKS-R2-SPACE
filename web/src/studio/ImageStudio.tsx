@@ -20,7 +20,7 @@ import {
   RefreshCcw,
 } from "lucide-react";
 import { tr } from "../i18n";
-import { api, errorText, link, sizeLabel, type Item } from "../lib/storage";
+import { api, errorText, copyLinks, link, sizeLabel, type Item } from "../lib/storage";
 import { availableName } from "../lib/upload";
 import {
   batchRecipe,
@@ -424,7 +424,7 @@ export default function ImageStudio({ items, start, edit, batch, close, refresh 
             <Icon
               title={tr("复制直链", "Copy link")}
               action={() => {
-                navigator.clipboard.writeText(link(item, "URL")).then(
+                copyLinks([link(item, "URL")]).then(
                   () => say(tr("已复制", "Copied")),
                   () => error(tr("复制失败", "Copy failed")),
                 );
@@ -598,7 +598,7 @@ export default function ImageStudio({ items, start, edit, batch, close, refresh 
                     ))}
                     <button
                       onClick={() =>
-                        navigator.clipboard.writeText(saved.map((v) => link(v, "Markdown")).join("\n")).then(
+                        copyLinks(saved.map((v) => link(v, "Markdown"))).then(
                           () => say(tr("Markdown 已复制", "Markdown copied")),
                           () => error(tr("复制失败", "Copy failed")),
                         )
