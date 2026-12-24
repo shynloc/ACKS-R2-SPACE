@@ -14,7 +14,27 @@ const str = z.string();
 const nullable = str.nullable();
 const key = str.min(1).max(1024);
 const checksum = str.regex(/^[0-9a-f]{64}$/);
+const projectId = str.regex(/^web-[a-f0-9]{32}$/);
 const tables = {
+  web_publications: z.strictObject({
+    id: projectId,
+    source: key,
+    mode: z.enum(["interactive", "download"]),
+    current: z.uuid(),
+    password_hash: checksum.nullable(),
+    expires_at: natural.nullable(),
+    active: flag,
+    revision: natural,
+    updated: natural,
+  }),
+  web_versions: z.strictObject({
+    project: projectId,
+    version: z.uuid(),
+    created: natural,
+    entry: key,
+    manifest: str,
+    origins: str,
+  }),
   objects: z.strictObject({
     key,
     category: z.enum(["files", "media"]),
@@ -78,7 +98,7 @@ const archive = z.strictObject({
     Object.fromEntries(
       names.map((n) => [
         n,
-        ["share_pages", "share_daily", "favorites"].includes(n)
+        ["share_pages", "share_daily", "favorites", "web_publications", "web_versions"].includes(n)
           ? z.array(tables[n]).default([])
           : z.array(tables[n]),
       ]),
@@ -91,7 +111,27 @@ const payload = (dir, key) => join(dir, "objects", sha(key));
 const fail = (reason) => {
   throw Error(reason);
 };
-const binaryFiles = (rows) => rows.objects.filter((x) => !x.is_folder);
+const assets = z
+  .array(
+    z.strictObject({
+      path: key,
+      object: key,
+      size: natural,
+      etag: str.min(1),
+      source: key,
+      original: str.min(1),
+    }),
+  )
+  .min(1)
+  .max(200);
+function released(rows) {
+  return (rows.web_versions ?? []).flatMap((v) =>
+    assets
+      .parse(JSON.parse(v.manifest))
+      .map((a) => ({ key: a.object, etag: a.etag, size: a.size, category: "system" })),
+  );
+}
+const binaryFiles = (rows) => [...rows.objects.filter((x) => !x.is_folder), ...released(rows)];
 
 function validate(data) {
   const { config, rows, files } = archive.parse(data);
@@ -103,6 +143,28 @@ function validate(data) {
   const objects = unique(rows.objects, "key"),
     links = unique(rows.shares, "id");
   const blobs = unique(files, "key");
+  const projects = unique(rows.web_publications, "id");
+  for (const p of projects.values())
+    if (!rows.web_versions.some((v) => v.project === p.id && v.version === p.current))
+      fail("Missing active publication version");
+  for (const v of rows.web_versions) {
+    if (!projects.has(v.project)) fail("Unknown publication");
+    const entries = assets.parse(JSON.parse(v.manifest));
+    if (entries[0].path !== v.entry) fail("Invalid publication entry");
+    unique(entries, "path");
+    z.array(
+      str.max(256).refine((o) => o.startsWith("https://") && new URL(o).origin === o && !o.includes("*")),
+    )
+      .max(16)
+      .parse(JSON.parse(v.origins));
+    entries.forEach((a, i) => {
+      if (
+        a.object !== config.systemPrefix + "web/" + v.project + "/" + v.version + "/" + i ||
+        !blobs.has(a.object)
+      )
+        fail("Bad release asset");
+    });
+  }
   unique(rows.favorites, "object_key");
   for (const f of rows.favorites) if (!objects.has(f.object_key)) fail("Unknown favorite");
   for (const d of rows.share_daily) if (!links.has(d.share_id)) fail("Unknown share statistics");
@@ -160,7 +222,7 @@ function validate(data) {
 }
 async function readRows(db, name) {
   if (
-    ["share_pages", "share_daily", "favorites"].includes(name) &&
+    ["share_pages", "share_daily", "favorites", "web_publications", "web_versions"].includes(name) &&
     !(await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").bind(name).first())
   )
     return [];
@@ -212,6 +274,9 @@ function stable({ config, rows }) {
       links: rows.shares.map(({ access_count, ...r }) => r),
       options: rows.share_options.map(({ download_count, ...r }) => r),
       members: rows.share_members,
+      ...(rows.web_publications?.length
+        ? { projects: rows.web_publications, versions: rows.web_versions }
+        : {}),
       ...(rows.favorites.length ? { favorites: rows.favorites } : {}),
       ...(rows.share_pages.length ? { pages: rows.share_pages } : {}),
     }),
@@ -277,7 +342,7 @@ export async function verify(dir, expected) {
     fail("Manifest checksum mismatch");
   const data = JSON.parse(text);
   const { config, rows, files } = validate(data);
-  const index = new Map(rows.objects.map((r) => [r.key, r]));
+  const index = new Map(binaryFiles(rows).map((r) => [r.key, r]));
   let bytes = 0;
   for (const { key, sha256 } of files) {
     const path = payload(out, key);
@@ -291,7 +356,10 @@ export async function verify(dir, expected) {
     digest,
     files: files.length,
     bytes,
-    folders: rows.objects.length - files.length,
+    folders: rows.objects.filter((o) => o.is_folder).length,
+    ...(rows.web_publications.length
+      ? { publications: rows.web_publications.length, versions: rows.web_versions.length }
+      : {}),
     shares: rows.shares.length,
     protected: rows.shares.filter((s) => s.password_hash).length,
     media: rows.objects.filter((o) => o.category === "media" && !o.is_folder).length,
@@ -457,6 +525,10 @@ export async function restore({ DB, BUCKET }, dir, options = {}) {
   );
   if (!schema.includes("storage_totals") || !required.every((t) => schema.includes(t)))
     fail("Apply all migrations to a fresh target first");
+  for (const name of ["web_publications", "web_versions"]) {
+    if (schema.includes(name)) required.push(name);
+    else if (rows[name].length) fail("Apply publication migration 0013 first");
+  }
   if (schema.includes("trash")) required.push("trash");
   const nonempty = required.map((t) => "EXISTS(SELECT 1 FROM " + t + ")").join(" OR ");
   if ((await DB.prepare("SELECT " + nonempty + " AS occupied").first()).occupied)
@@ -484,7 +556,8 @@ export async function restore({ DB, BUCKET }, dir, options = {}) {
     await DB.prepare("INSERT INTO storage_locks(resource,owner,expires_at) VALUES(?,?,?)")
       .bind(marker, owner, 2147483647)
       .run();
-  for (const row of binaryFiles(rows)) {
+  const restored = binaryFiles(rows);
+  for (const row of restored) {
     const expected = hashes.get(row.key);
     const result = staged.has(row.key)
       ? await BUCKET.head(row.key)
@@ -493,7 +566,17 @@ export async function restore({ DB, BUCKET }, dir, options = {}) {
     row.etag = result.etag;
     if ((await readObject(BUCKET, row)) !== expected) fail("Restored content differs");
   }
-  const finalIndex = new Map(binaryFiles(rows).map((row) => [row.key, row]));
+  const finalIndex = new Map(restored.map((row) => [row.key, row]));
+  for (const v of rows.web_versions) {
+    const files = JSON.parse(v.manifest);
+    for (const a of files) a.etag = finalIndex.get(a.object).etag;
+    v.manifest = JSON.stringify(files);
+  }
+  // Require explicit reactivation on a new host, even when ordinary shares are restored.
+  for (const p of rows.web_publications) {
+    p.active = 0;
+    p.revision++;
+  }
   for await (const item of list(BUCKET)) {
     const row = finalIndex.get(item.key);
     if (!row || item.size !== row.size || item.etag !== row.etag)

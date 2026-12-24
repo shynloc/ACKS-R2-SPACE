@@ -1,5 +1,7 @@
 declare global {
   interface Env {
+    PUBLISH_ORIGIN?: string;
+    PUBLISH_DOMAIN?: string;
     HTML_PREVIEW_ENABLED?: string;
     MCP_IMPORT_HOSTS?: string;
     MEDIA_POLICY?: import("../../shared/src/setup").MediaPolicy;

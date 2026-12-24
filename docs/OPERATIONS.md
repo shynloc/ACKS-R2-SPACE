@@ -145,3 +145,27 @@ The first command checks inventory and active bindings, lists migrations and per
 先备份并核对绑定，再在 0011 后执行 0012_agent_media.sql 并发布 Worker。新表只保存短期凭据摘要和上传状态，逻辑备份不包含这些凭据。无新增环境变量。默认媒体访问策略保持不变。仅在确认全部媒体可以公开且已移除 instance_settings.config 中新增的 mediaPolicy 后，才可以回退到不支持该策略的旧 Worker。否则先阻止公开读取，并使用支持该策略的版本修复。不要删除已写入的 R2 对象。
 
 Verify the backup and bindings. Apply 0012_agent_media.sql after 0011 before publishing. Temporary grant hashes and session data stay out of logical backups. Existing public behavior is unchanged. No additional variables are needed. An older Worker cannot enforce restricted media or parse mediaPolicy. Roll back to such a version only after confirming all media can be public and removing the new optional field. Otherwise block reads first and fix forward. Retain stored files.
+
+## 交互网页、资源和固定链接（迁移 0013）
+
+首次启用前记录当前 Worker 版本、D1 恢复点，备份工作台并检查域名。按顺序应用迁移至 0013_web_publications.sql。保持 assets.run_worker_first=true，保留现有绑定、Secrets 与域名。普通文档继续走静态阅读器，不会因升级执行历史脚本。选择一种 HTTPS 部署方式：
+
+- 单一可信发布者可在私有部署文件的 vars 中配置 PUBLISH_ORIGIN 为独立源，例如 `https://pages.example.org`，并在 routes 添加 `{"pattern":"pages.example.org","custom_domain":true}`。该站只服务发布内容。所有项目共享此源，允许互相信任的代码才能发布，禁止在此域放管理后台或用户凭据。应用请使用相对路径，如 ./js/main.js。
+- 需要按项目隔离浏览器存储时，配置 PUBLISH_DOMAIN 为独立的域名后缀，并为其准备通配 DNS、证书和 Worker 路由。每个项目拥有独立主机。检查通配范围，勿覆盖其他站点。不要同时配置两项。更换域名会改变访问地址。
+- 使用前检查生产主站登录、预览域、未授权项目路径、带密码访问和撤销。旧 Worker 可回滚，保留新增表与系统区对象。不要在回滚时把发布域转给管理后台。
+
+在「分享 → 网页发布与版本管理」选择静态文档、交互网页或直接下载。先在文档区上传入口和资源，保留目录结构。仅勾选需要公开的文件，入口与清单合计最多 200 个。页面会提示入口前 64 KiB 中的交互标记。项目公开可读，外部源留空时只加载本项目资源。需要 CDN 或 API 时填写确切的 HTTPS 来源，最多 16 个，目标服务仍须允许跨域访问。支持模块、SVG、Canvas、WebGL、音视频 Range、剪贴板写入和下载。服务工作线程、表单提交、摄像头、麦克风及读剪贴板默认关闭。浏览器权限及 Workers 计划的子请求和时长额度仍适用。
+
+同一项目更新：上传修改后的源文件，选择原项目，刷新并检查最新文件，点击「发布新版本」。D1 切换成功前旧版继续服务。源文件被移动或删除也不会下线已有发布；需要停止访问时在发布面板撤销。历史资源在 R2 系统区保留，每次发布都会创建完整快照并消耗容量。回滚前核对旧版本的代码和外部依赖，回滚保留现有密码、过期时间及撤销状态。恢复整库后归档项目默认关闭，必要时重设密码并逐一恢复。
+
+### MCP examples
+
+Use the existing tool catalog. The default renderMode is document. Only publish interactive content when explicitly authorized. New publications and ordinary shares have independent IDs. Obtain file keys and ETags with list_objects. Do not include assets outside the entry directory.
+
+```json
+{"key":"files/demo/index.html","renderMode":"interactive","assets":[{"key":"files/demo/js/main.js","etag":"replace-with-current-etag"}],"externalOrigins":["https://cdn.example.org"]}
+```
+
+- create_share returns share.id, share.url, share.revision and share.version. Use renderMode=download for one attachment. For a new version repeat create_share with projectId, expectedRevision and the full selected asset list. Optional entryEtag pins the entry. Omitted externalOrigins resets the allowlist.
+- list_shares with publications=true lists releases. With projectId it returns files, latest sources and version history. Use update_share with id, expectedRevision and rollbackTo (version UUID), password, expiresAt or status. Null removes a password or expiry. Use revoke_share with the project id to disable all resources. An edit conflict requires a refresh.
+- Authenticated REST clients can GET or POST /api/shares/publications, GET /api/shares/publications?id=PROJECT and PATCH /api/shares/publications/PROJECT. Keep the administrative session on the workspace origin. The publishing host does not serve the management API.

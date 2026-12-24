@@ -1,3 +1,4 @@
+import { publications, publishFields, publicationEdit } from "./publications";
 import { prepare, prepareFields, prepareVideo } from "./agentMedia";
 import { objectLinks } from "./media";
 import { readDocument, sharedDocument, section, isHtml, readable, type Source } from "./documents";
@@ -34,7 +35,7 @@ const mime = z
   .regex(/^[\w.+-]+\/[\w.+-]+$/)
   .default("application/octet-stream");
 const upload = { upload_id: z.uuid() };
-const shareId = z.string().regex(/^[0-9a-f]{48}$/);
+const shareId = z.string().regex(/^(?:[0-9a-f]{48}|web-[a-f0-9]{32})$/);
 const page = {
   category: z.enum(["files", "media"]).optional(),
   prefix: key.optional(),
@@ -76,17 +77,14 @@ function serverFor(s: Storage, grant: string) {
   }
   async function metadata(k: string) {
     s.category(k);
-    const row = await s.db
-      .prepare("SELECT * FROM objects WHERE key=?")
-      .bind(k)
-      .first<{
-        name: string;
-        size: number;
-        etag: string | null;
-        tags: string;
-        content_type: string | null;
-        is_folder: number;
-      }>();
+    const row = await s.db.prepare("SELECT * FROM objects WHERE key=?").bind(k).first<{
+      name: string;
+      size: number;
+      etag: string | null;
+      tags: string;
+      content_type: string | null;
+      is_folder: number;
+    }>();
     if (!row) throw new StorageError(404, "not_found", "Check the object key.");
     return row;
   }
@@ -248,40 +246,58 @@ function serverFor(s: Storage, grant: string) {
   );
   // Dispatch only fixed management operations, never an agent-supplied path or headers.
   async function share(method: string, path: string, body?: unknown) {
-    const response = await shares.request(
+    const response = await (path.startsWith("/publications") ? publications : shares).request(
       s.env.PUBLIC_BASE_URL + "/api/shares" + path,
       { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
       s.env,
     );
-    if (!response.ok)
-      throw new StorageError(response.status, "share_failed", "Check share, file and access settings.");
+    if (!response.ok) {
+      const reason = (await response.json().catch(() => null)) as { hint?: string } | null;
+      throw new StorageError(
+        response.status,
+        "share_failed",
+        reason?.hint || "Check share, file and access settings.",
+      );
+    }
     return response.json();
   }
   tool(
     "create_share",
-    "Create a controlled file share. For a folder pass 1-40 explicit direct child members with current key and etag from list_objects. New uploads stay private.",
-    { key, members: memberSelection.optional(), ...shareFields },
-    (p) => share("POST", "", p),
+    "Create a controlled file share. For a folder pass 1-40 explicit direct child members with current key and etag from list_objects. New uploads stay private. Default document. For trusted HTML only use renderMode interactive, entry key and explicit assets (key,etag) below its folder. Download publishes one attachment. Update a fixed URL with projectId and expectedRevision. Supply externalOrigins as exact HTTPS origins.",
+    { key, members: memberSelection.optional(), ...shareFields, ...publishFields },
+    ({ renderMode, ...p }) =>
+      renderMode && renderMode !== "document"
+        ? share("POST", "/publications", { ...p, renderMode })
+        : share("POST", "", p),
   );
   tool(
     "update_share",
-    "Edit a share. Null password clears protection.",
+    "Edit a share. Null password clears protection. For web- IDs supply expectedRevision, optional rollbackTo version, status, expiry or password.",
     {
       id: shareId,
+      ...publicationEdit,
       members: memberSelection.optional(),
       ...shareFields,
       status: z.enum(["active", "revoked"]).optional(),
     },
-    ({ id, ...fields }) => share("PATCH", "/" + id, fields),
+    ({ id, ...fields }) => share("PATCH", (id.startsWith("web-") ? "/publications/" : "/") + id, fields),
   );
   tool("revoke_share", "Disable a share without deleting its settings.", { id: shareId }, ({ id }) =>
-    share("PATCH", "/" + id, { status: "revoked" }),
+    share("PATCH", (id.startsWith("web-") ? "/publications/" : "/") + id, { status: "revoked" }),
   );
   tool(
     "list_shares",
-    "List file shares including status and URLs.",
-    { keyword: z.string().max(256).optional(), status: z.enum(["active", "inactive", "all"]).optional() },
-    (p) => share("GET", "?" + new URLSearchParams(p)),
+    "List file shares. Use publications=true for web releases or projectId for version history and current files.",
+    {
+      publications: z.boolean().optional(),
+      projectId: shareId.optional(),
+      keyword: z.string().max(256).optional(),
+      status: z.enum(["active", "inactive", "all"]).optional(),
+    },
+    ({ publications, projectId, ...p }) =>
+      projectId || publications
+        ? share("GET", "/publications" + (projectId ? "?id=" + projectId : ""))
+        : share("GET", "?" + new URLSearchParams(p)),
   );
   const range = { offset: z.int().nonnegative().default(0), limit: z.int().min(1).max(24000).default(12000) };
   const slice = { ...range, section: z.int().nonnegative().optional() };

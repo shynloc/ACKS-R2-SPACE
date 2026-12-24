@@ -15,7 +15,7 @@ export function previewType(name: string, mime: string): PreviewType {
 
 // Single byte ranges, including open ends and suffixes. Bind offsets to D1's
 // object size and check the returned R2 ETag before releasing the stream.
-function byteRange(raw: string, size: number) {
+export function byteRange(raw: string, size: number) {
   const match = /^bytes=(\d*)-(\d*)$/i.exec(raw.trim());
   if (!match || !size || (!match[1] && !match[2])) return null;
   const offset = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));

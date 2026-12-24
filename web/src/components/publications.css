@@ -1,0 +1,85 @@
+.releases {
+  border-radius: 16px;
+  padding: 14px 18px;
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.releases summary {
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 2;
+}
+.releases fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 12px 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.releases .pub-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.releases :is(select, button, input:not([type="checkbox"])) {
+  font: inherit;
+  min-height: 40px;
+  max-width: 100%;
+  background: var(--surface);
+  color: inherit;
+  border-radius: 10px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+.releases button {
+  cursor: pointer;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.releases button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.releases :is(button[aria-pressed="true"], .publish-action) {
+  background: var(--accent-subtle);
+  color: var(--accent-link);
+  font-weight: 600;
+}
+.releases p {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.6;
+}
+.releases a,
+.releases p[role="status"] {
+  color: var(--accent-link);
+}
+.releases .pub-files {
+  display: grid;
+  gap: 4px;
+  max-height: 230px;
+  overflow: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.releases .pub-files label {
+  padding: 8px 0;
+  cursor: pointer;
+}
+.releases input[type="checkbox"] {
+  margin-right: 8px;
+}
+.releases select,
+.releases input:not([type="checkbox"]) {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.releases label > input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}

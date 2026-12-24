@@ -1,3 +1,4 @@
+import { Publications } from "../components/Publications";
 import { tr } from "../i18n";
 import { TicketButton } from "../components/Ticket";
 import { displayShareUrl } from "@shared";
@@ -65,6 +66,7 @@ export function SharesPage({ tools, keyword }: { tools: ShareTools; keyword: str
   }
   return (
     <section className="shares-page">
+      <Publications tools={tools} />
       <div className="share-toolbar glass-chrome">
         <div className="tools">
           <GlassTabs

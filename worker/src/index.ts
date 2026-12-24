@@ -1,3 +1,4 @@
+import { published, publications } from "./publications";
 import { maintain } from "./maintenance";
 import { preview, renderPreview } from "./preview";
 import { agentMedia } from "./agentMedia";
@@ -26,6 +27,18 @@ const app = new Hono<{ Bindings: Env; Variables: { brand: SiteBrand } }>();
 
 app.use("*", async (c, next) => {
   const origin = new URL(c.req.url).origin;
+  const host = new URL(origin).hostname;
+  if (c.env.PUBLISH_ORIGIN && "https://" + host === c.env.PUBLISH_ORIGIN) {
+    if ([c.env.PUBLIC_BASE_URL, c.env.PREVIEW_BASE_URL].includes(origin)) return c.notFound();
+    return published(c.env, c.req.raw);
+  }
+  if (/^web-[0-9a-f]{32}\./.test(host)) return published(c.env, c.req.raw);
+  if (
+    c.env.PUBLISH_DOMAIN &&
+    host.endsWith("." + c.env.PUBLISH_DOMAIN.toLowerCase()) &&
+    ![c.env.PUBLIC_BASE_URL, c.env.PREVIEW_BASE_URL].includes(origin)
+  )
+    return c.notFound();
   if (origin === c.env.PREVIEW_BASE_URL && origin !== c.env.PUBLIC_BASE_URL)
     return renderPreview(c.env, c.req.raw);
   return next();
@@ -37,6 +50,7 @@ app.route("/", oauth);
 app.route("/", access);
 app.route("/", mcp);
 app.route("/", agentMedia);
+app.route("/", publications);
 app.route("/", shares);
 
 function jsonError(status: number, code: string, hint: string) {
